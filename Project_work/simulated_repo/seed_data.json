@@ -1,0 +1,95 @@
+{
+  "system_documentation": [
+    {
+      "module": "Order Management (models.py, routes.py)",
+      "description": "Handles order lifecycle states: pending, paid, shipped, cancelled, refunded. Core methods include OrderRouter.create_order, OrderRouter.cancel_order, and Order.update_status. Interacts heavily with models.Order database schema which records order_id, user_id, total_amount, status, and created_at."
+    },
+    {
+      "module": "Payment Gateway Integration (models.py, routes.py, services/payment.py)",
+      "description": "Processes payments and refunds. Connects to external providers (Stripe, PayPal). Core endpoints include PaymentRouter.process_payment and PaymentRouter.refund_payment. The PaymentService handles authorize_charge and capture_charge operations. DB schema models.PaymentTransaction tracks transaction_id, order_id, amount, gateway, and status."
+    },
+    {
+      "module": "Shopping Cart Session Manager (routes.py, services/cart.py)",
+      "description": "Tracks active customer shopping items before checkout. CartRouter.add_to_cart handles item insertion, querying stock limits, and returning updated counts. The CartService provides get_cart_by_user and insert_item business operations. In-memory storage is currently used; no dedicated SQL table exists yet."
+    },
+    {
+      "module": "Inventory and Stock Control (services/inventory.py, models.py)",
+      "description": "Tracks warehouse stock quantities. InventoryService.check_availability verifies stock levels prior to order creation. InventoryService.deduct_stock deducts quantities during checkout. InventoryService.restock_item restores stock for cancelled orders. Product model tracks stock levels and price details."
+    }
+  ],
+  "historical_tickets": [
+    {
+      "ticket_id": "HIST-101",
+      "title": "Add order cancellation route",
+      "description": "Expose POST endpoint to let users cancel pending orders, update database status field to 'cancelled', and restore stock levels of ordered items.",
+      "complexity": "Medium",
+      "code_changes": ["routes.py (OrderRouter)", "models.py (Order)", "services/inventory.py (InventoryService)"],
+      "estimated_hours": 10,
+      "actual_hours": 12,
+      "risks": ["Database locking during stock replenishment", "Race condition if cancel runs during payment capture"]
+    },
+    {
+      "ticket_id": "HIST-102",
+      "title": "Stripe Gateway Integration",
+      "description": "Implement Stripe payment provider to authorize and capture credit card payments, handle success tokens, and store transaction details in PaymentTransaction table.",
+      "complexity": "High",
+      "code_changes": ["services/payment.py (PaymentService)", "routes.py (PaymentRouter)", "models.py (PaymentTransaction)"],
+      "estimated_hours": 24,
+      "actual_hours": 28,
+      "risks": ["Webhooks latency causing order delay", "Stripe SDK version mismatch with python runtime"]
+    },
+    {
+      "ticket_id": "HIST-103",
+      "title": "Clear expired shopping carts",
+      "description": "Write background service to clear customer cart sessions that have been inactive for more than 24 hours.",
+      "complexity": "Low",
+      "code_changes": ["services/cart.py (CartService)"],
+      "estimated_hours": 4,
+      "actual_hours": 3,
+      "risks": ["Session memory cleanup conflicts"]
+    },
+    {
+      "ticket_id": "HIST-104",
+      "title": "Implement multi-currency payments",
+      "description": "Support payments in USD, EUR, and GBP. Retrieve daily exchange rates from cached configuration and calculate transaction amount dynamically in payments router.",
+      "complexity": "Medium",
+      "code_changes": ["routes.py (PaymentRouter)", "services/payment.py (PaymentService)"],
+      "estimated_hours": 12,
+      "actual_hours": 15,
+      "risks": ["Third party exchange rate API failure", "Floating point errors in currency conversions"]
+    },
+    {
+      "ticket_id": "HIST-105",
+      "title": "Implement stock replenishment alert",
+      "description": "Send automated admin email alerts whenever a product stock level drops below a configurable threshold (e.g. 5 items) during deduct_stock execution.",
+      "complexity": "Low",
+      "code_changes": ["services/inventory.py (InventoryService)"],
+      "estimated_hours": 6,
+      "actual_hours": 5,
+      "risks": ["Email service timeout blocks the checkout pipeline"]
+    }
+  ],
+  "team_roster": [
+    {
+      "name": "Alex Mercer",
+      "role": "Senior Backend Developer",
+      "skills": ["Backend", "API Architecture"],
+      "experience_years": 8,
+      "available_sprint_hours": 40
+    },
+    {
+      "name": "Sarah Connor",
+      "role": "Database Specialist",
+      "skills": ["Database", "SQL Optimization"],
+      "experience_years": 6,
+      "available_sprint_hours": 32
+    },
+    {
+      "name": "Leo Fitz",
+      "role": "Junior Backend Developer",
+      "skills": ["Backend", "Testing"],
+      "experience_years": 2,
+      "available_sprint_hours": 40
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+# Project_work/main.py
+import os
+import uuid
+from typing import List, Dict, Any, Optional
+from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+
+# Import LangGraph and PDF Compiler components
+from graph import compiled_graph
+from report_builder import ProjectReportPDF
+
+app = FastAPI(
+    title="Multi-Agent Enterprise Software Analysis API",
+    description="Backend API powered by LangGraph to automate software pre-development analysis with Human-in-the-loop validation.",
+    version="1.0.0"
+)
+
+# Path to store compiled PDF reports
+REPORTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reports")
+os.makedirs(REPORTS_DIR, exist_ok=True)
+
+# ----------------------------------------------------
+# 1. Pydantic Models for Requests
+# ----------------------------------------------------
+
+class AnalyzeRequest(BaseModel):
+    client_request: str
+
+class ClarifyRequest(BaseModel):
+    responses: List[str]
+
+class ApproveReqRequest(BaseModel):
+    requirements: Dict[str, Any]
+
+class ApproveEstRequest(BaseModel):
+    estimation: Dict[str, Any]
+
+# ----------------------------------------------------
+# 2. REST Endpoint Mappings
+# ----------------------------------------------------
+
+@app.post("/analyze", summary="Starts a new analysis thread from a client request.")
+def start_analysis(payload: AnalyzeRequest):
+    task_id = str(uuid.uuid4())
+    config = {"configurable": {"thread_id": task_id}}
+    
+    # Initialize the workflow state
+    initial_state = {
+        "task_id": task_id,
+        "client_request": payload.client_request,
+        "clarification_logs": [],
+        "requirements": {"functional": [], "non_functional": []},
+        "impact_analysis": {"modified_files": [], "new_files": [], "database_tables": []},
+        "estimation": {"optimistic_hours": 0, "expected_hours": 0, "pessimistic_hours": 0, "risk_register": []},
+        "sprint_backlog": [],
+        "critic_passed": False,
+        "critic_feedback": "",
+        "next_action": "init"
+    }
+    
+    try:
+        # Run graph until the first breakpoint (or END if vague)
+        print(f"Starting execution for Thread {task_id}")
+        compiled_graph.invoke(initial_state, config)
+        
+        # Fetch current state from memory saver
+        current_state = compiled_graph.get_state(config).values
+        
+        return format_api_response(task_id, current_state)
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Graph execution failed: {str(e)}")
+
+
+@app.post("/analyze/{task_id}/clarify", summary="Submits client clarification answers and resumes.")
+def submit_clarification(task_id: str, payload: ClarifyRequest):
+    config = {"configurable": {"thread_id": task_id}}
+    state_wrapper = compiled_graph.get_state(config)
+    
+    if not state_wrapper.values:
+        raise HTTPException(status_code=404, detail="Task thread not found")
+        
+    state = state_wrapper.values
+    questions = state.get("clarification_questions", [])
+    
+    if len(payload.responses) != len(questions):
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Invalid response count. Expected {len(questions)} answers but got {len(payload.responses)}."
+        )
+        
+    # Append the Q/A log to history
+    clarification_log = {
+        "questions": questions,
+        "user_responses": payload.responses
+    }
+    
+    logs = list(state.get("clarification_logs", []))
+    logs.append(clarification_log)
+    
+    # Update graph state with responses. We do not modify is_vague so the conditional edge routes back to requirements_node.
+    compiled_graph.update_state(config, {"clarification_logs": logs}, as_node="requirements_node")
+    
+    try:
+        # Resume graph execution
+        print(f"Resuming Thread {task_id} with clarification logs")
+        compiled_graph.invoke(None, config)
+        
+        current_state = compiled_graph.get_state(config).values
+        return format_api_response(task_id, current_state)
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
+
+
+@app.post("/analyze/{task_id}/approve-req", summary="Approves/edits requirements, resumes codebase impact analysis.")
+def approve_requirements(task_id: str, payload: ApproveReqRequest):
+    config = {"configurable": {"thread_id": task_id}}
+    state_wrapper = compiled_graph.get_state(config)
+    
+    if not state_wrapper.values:
+        raise HTTPException(status_code=404, detail="Task thread not found")
+        
+    # Update the requirements in the state
+    compiled_graph.update_state(config, {"requirements": payload.requirements}, as_node="requirements_node")
+    
+    try:
+        # Resume graph to process impact and estimation nodes, stopping at Breakpoint 2
+        print(f"Resuming Thread {task_id} after Requirements approval")
+        compiled_graph.invoke(None, config)
+        
+        current_state = compiled_graph.get_state(config).values
+        return format_api_response(task_id, current_state)
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
+
+
+@app.post("/analyze/{task_id}/approve-est", summary="Approves/edits estimates, resumes task breakdown and compilation.")
+def approve_estimates(task_id: str, payload: ApproveEstRequest):
+    config = {"configurable": {"thread_id": task_id}}
+    state_wrapper = compiled_graph.get_state(config)
+    
+    if not state_wrapper.values:
+        raise HTTPException(status_code=404, detail="Task thread not found")
+        
+    # Update the estimates in the state
+    compiled_graph.update_state(config, {"estimation": payload.estimation}, as_node="estimation_node")
+    
+    try:
+        # Resume graph to run task breakdown and quality critic validation
+        print(f"Resuming Thread {task_id} after Estimates approval")
+        compiled_graph.invoke(None, config)
+        
+        current_state = compiled_graph.get_state(config).values
+        
+        # If execution completes successfully, generate the final PDF report
+        if current_state.get("critic_passed"):
+            pdf_path = os.path.join(REPORTS_DIR, f"{task_id}.pdf")
+            print(f"Compiling PDF report for Thread {task_id}")
+            compiler = ProjectReportPDF()
+            compiler.create_report(current_state, pdf_path)
+            
+        return format_api_response(task_id, current_state)
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
+
+
+@app.get("/analyze/{task_id}/status", summary="Gets the current execution status and values of a thread.")
+def get_task_status(task_id: str):
+    config = {"configurable": {"thread_id": task_id}}
+    state_wrapper = compiled_graph.get_state(config)
+    
+    if not state_wrapper.values:
+        raise HTTPException(status_code=404, detail="Task thread not found")
+        
+    return format_api_response(task_id, state_wrapper.values)
+
+
+@app.get("/analyze/{task_id}/download", summary="Downloads the generated PDF report.")
+def download_pdf_report(task_id: str):
+    pdf_path = os.path.join(REPORTS_DIR, f"{task_id}.pdf")
+    if not os.path.exists(pdf_path):
+        raise HTTPException(status_code=404, detail="PDF report not found or processing not finished yet")
+    
+    return FileResponse(
+        path=pdf_path,
+        media_type="application/pdf",
+        filename=f"planning_report_{task_id}.pdf"
+    )
+
+# ----------------------------------------------------
+# 3. Helper Functions
+# ----------------------------------------------------
+
+def format_api_response(task_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
+    """Helper to structure status responses mapping next node halts."""
+    next_action = state.get("next_action", "init")
+    
+    # Determine the status and next required action
+    if next_action == "wait_for_clarification":
+        status = "AWAITING_CLARIFICATION"
+        next_step = "Submit responses to clarification questions."
+    elif next_action == "wait_for_req_approval":
+        status = "AWAITING_REQ_APPROVAL"
+        next_step = "Approve or edit functional requirements list to trigger code analysis."
+    elif next_action == "wait_for_est_approval":
+        status = "AWAITING_EST_APPROVAL"
+        next_step = "Approve or edit effort estimates and risk Mitigations to trigger task allocation."
+    elif next_action == "complete":
+        status = "COMPLETED"
+        next_step = "PDF report successfully built. Trigger download endpoint."
+    elif next_action == "re-route":
+        status = "CORRECTION_LOOP"
+        next_step = f"Quality Critic rejected: {state.get('critic_feedback')}. Auto-refining requirements."
+    else:
+        status = "PROCESSING"
+        next_step = "System is processing requirements extraction and analysis."
+
+    return {
+        "task_id": task_id,
+        "status": status,
+        "next_step": next_step,
+        "state_data": {
+            "client_request": state.get("client_request"),
+            "clarification_questions": state.get("clarification_questions", []),
+            "clarification_logs": state.get("clarification_logs", []),
+            "requirements": state.get("requirements"),
+            "impact_analysis": state.get("impact_analysis"),
+            "estimation": state.get("estimation"),
+            "sprint_backlog": state.get("sprint_backlog"),
+            "critic_passed": state.get("critic_passed"),
+            "critic_feedback": state.get("critic_feedback")
+        }
+    }

@@ -1,0 +1,36 @@
+# Python Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python caching and byte-code
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# ChromaDB vector store local database directory
+Project_work/chroma_db/
+
+# Compiled project PDF reports
+Project_work/reports/
+
+# Environment configurations and secrets
+.env
+.env.local
+.env.*.local
+
+# Editor/IDE configurations
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+
+# Other Folders
+Abstract/
+Abstract_Viva/
