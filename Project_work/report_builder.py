@@ -114,7 +114,7 @@ class ProjectReportPDF(FPDF):
         for req in reqs.get("functional", []):
             desc = req.get("desc", req.get("requirement", ""))
             priority = req.get("priority", "High")
-            self.multi_cell(0, 6, f"- [{priority}] {desc}")
+            self.multi_cell(0, 6, f"- [{priority}] {desc}", new_x="LMARGIN", new_y="NEXT")
         self.ln(4)
         
         self.set_font("Helvetica", "B", 11)
@@ -126,7 +126,7 @@ class ProjectReportPDF(FPDF):
         for req in reqs.get("non_functional", []):
             desc = req.get("desc", req.get("requirement", ""))
             priority = req.get("priority", "Medium")
-            self.multi_cell(0, 6, f"- [{priority}] {desc}")
+            self.multi_cell(0, 6, f"- [{priority}] {desc}", new_x="LMARGIN", new_y="NEXT")
         self.ln(8)
 
         # --- PAGE 3: CODE & DATABASE IMPACT MATRIX ---
@@ -157,7 +157,7 @@ class ProjectReportPDF(FPDF):
         self.set_font("Helvetica", "", 10)
         self.set_text_color(50, 50, 50)
         for table in impact.get("database_tables", []):
-            self.multi_cell(0, 6, f"- Table: `{table}` (add structural fields/relational constraints)")
+            self.multi_cell(0, 6, f"- Table: `{table}` (add structural fields/relational constraints)", new_x="LMARGIN", new_y="NEXT")
         self.ln(8)
 
         # --- PAGE 4: EFFORT & RISKS ---
@@ -193,9 +193,9 @@ class ProjectReportPDF(FPDF):
         risks = est.get("risk_register", [])
         for r in risks:
             if isinstance(r, dict):
-                self.multi_cell(0, 6, f"- Risk: {r.get('risk', '')}\n  Mitigation: {r.get('mitigation', 'N/A')}")
+                self.multi_cell(0, 6, f"- Risk: {r.get('risk', '')}\n  Mitigation: {r.get('mitigation', 'N/A')}", new_x="LMARGIN", new_y="NEXT")
             else:
-                self.multi_cell(0, 6, f"- {str(r)}")
+                self.multi_cell(0, 6, f"- {str(r)}", new_x="LMARGIN", new_y="NEXT")
         self.ln(8)
 
         # --- PAGE 5: SPRINT BOARD ---
