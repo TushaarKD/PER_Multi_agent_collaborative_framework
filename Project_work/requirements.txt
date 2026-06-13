@@ -9,3 +9,5 @@ pydantic==2.7.2
 sentence-transformers==2.7.0
 langchain-huggingface==0.0.1
 requests==2.32.3
+posthog<6.0.0
+

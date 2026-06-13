@@ -1,10 +1,17 @@
 # Project_work/main.py
 import os
+import sys
 import uuid
 from typing import List, Dict, Any, Optional
+# pyrefly: ignore [missing-import]
 from pydantic import BaseModel
+# pyrefly: ignore [missing-import]
 from fastapi import FastAPI, HTTPException
+# pyrefly: ignore [missing-import]
 from fastapi.responses import FileResponse
+
+# Ensure current folder is in Python path for importing other modules
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 # Import LangGraph and PDF Compiler components
 from graph import compiled_graph

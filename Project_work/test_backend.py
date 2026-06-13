@@ -3,6 +3,7 @@ import os
 import sys
 import json
 import time
+# pyrefly: ignore [missing-import]
 from fastapi.testclient import TestClient
 
 # Ensure current folder is in Python path

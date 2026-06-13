@@ -1,8 +1,11 @@
 # Project_work/db_manager.py
 import os
 import json
+# pyrefly: ignore [missing-import]
 import chromadb
+# pyrefly: ignore [missing-import]
 from chromadb.config import Settings
+# pyrefly: ignore [missing-import]
 from langchain_huggingface import HuggingFaceEmbeddings
 
 # Define path configurations
