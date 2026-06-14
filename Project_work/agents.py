@@ -2,9 +2,17 @@
 import os
 import json
 from typing import List, Dict, Any, Optional
+# pyrefly: ignore [missing-import]
+from dotenv import load_dotenv
+load_dotenv()
+
+# pyrefly: ignore [missing-import]
 from pydantic import BaseModel, Field
+# pyrefly: ignore [missing-import]
 from langchain_ollama import ChatOllama
+# pyrefly: ignore [missing-import]
 from langchain_core.prompts import ChatPromptTemplate
+# pyrefly: ignore [missing-import]
 from langchain_core.output_parsers import JsonOutputParser
 
 # Import our custom database manager and codebase scanner
@@ -14,6 +22,7 @@ from code_scanner import CodeScanner
 # Read model configuration from environment or default to llama3
 MODEL_NAME = os.getenv("LLM_MODEL", "llama3")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+
 
 print(f"Connecting agents to local Ollama LLM: {MODEL_NAME} at {OLLAMA_HOST}")
 llm = ChatOllama(

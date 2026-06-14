@@ -2,6 +2,10 @@
 import os
 import sys
 import uuid
+# pyrefly: ignore [missing-import]
+from dotenv import load_dotenv
+load_dotenv()
+
 from typing import List, Dict, Any, Optional
 # pyrefly: ignore [missing-import]
 from pydantic import BaseModel
