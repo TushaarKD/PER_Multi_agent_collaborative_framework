@@ -1,0 +1,6 @@
+2026-06-14 22:55:29,485 - INFO - Initializing HuggingFace embedding model (all-MiniLM-L6-v2) locally...
+2026-06-14 22:56:01,847 - INFO - Initializing HuggingFace embedding model (all-MiniLM-L6-v2) locally...
+2026-06-15 06:47:50,332 - INFO - Listing all historical session metadata from SQLite.
+2026-06-15 06:47:50,334 - INFO - Found 1 sessions in SQLite.
+2026-06-15 12:25:55,112 - INFO - Listing all historical session metadata from SQLite.
+2026-06-15 12:25:55,114 - INFO - Found 1 sessions in SQLite.

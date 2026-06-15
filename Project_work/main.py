@@ -1,10 +1,29 @@
-# Project_work/main.py
 import os
 import sys
 import uuid
+import logging
+from logging.handlers import TimedRotatingFileHandler
+
 # pyrefly: ignore [missing-import]
 from dotenv import load_dotenv
 load_dotenv()
+
+# Configure daily rotating logging with 10 days retention
+LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+os.makedirs(LOG_DIR, exist_ok=True)
+log_file_path = os.path.join(LOG_DIR, "analysis.log")
+
+file_handler = TimedRotatingFileHandler(log_file_path, when="D", interval=1, backupCount=10, encoding="utf-8")
+file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
+
+app_logger = logging.getLogger("app")
+app_logger.setLevel(logging.INFO)
+app_logger.addHandler(file_handler)
+
+# Add console stream output handler
+console_handler = logging.StreamHandler()
+console_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
+app_logger.addHandler(console_handler)
 
 from typing import List, Dict, Any, Optional
 # pyrefly: ignore [missing-import]
@@ -20,6 +39,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 # Import LangGraph and PDF Compiler components
 from graph import compiled_graph
 from report_builder import ProjectReportPDF
+from db_manager import save_session, get_session, list_sessions
 
 app = FastAPI(
     title="Multi-Agent Enterprise Software Analysis API",
@@ -51,6 +71,29 @@ class ApproveEstRequest(BaseModel):
 # 2. REST Endpoint Mappings
 # ----------------------------------------------------
 
+def get_or_hydrate_state(task_id: str) -> Optional[dict]:
+    """Helper to get current graph state, rehydrating it from SQLite if checkpointer was reset."""
+    config = {"configurable": {"thread_id": task_id}}
+    state_wrapper = compiled_graph.get_state(config)
+    
+    if not state_wrapper.values:
+        # Check SQLite session history store
+        db_state = get_session(task_id)
+        if not db_state:
+            return None
+        # Rehydrate LangGraph's checkpointer cache
+        compiled_graph.update_state(config, db_state["state_data"])
+        state_wrapper = compiled_graph.get_state(config)
+        
+    return state_wrapper.values
+
+@app.get("/analyze/sessions", summary="Retrieves all historical analysis sessions metadata.")
+def retrieve_all_sessions():
+    try:
+        return list_sessions()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve sessions: {str(e)}")
+
 @app.post("/analyze", summary="Starts a new analysis thread from a client request.")
 def start_analysis(payload: AnalyzeRequest):
     task_id = str(uuid.uuid4())
@@ -67,7 +110,8 @@ def start_analysis(payload: AnalyzeRequest):
         "sprint_backlog": [],
         "critic_passed": False,
         "critic_feedback": "",
-        "next_action": "init"
+        "next_action": "init",
+        "agent_logs": []
     }
     
     try:
@@ -78,7 +122,11 @@ def start_analysis(payload: AnalyzeRequest):
         # Fetch current state from memory saver
         current_state = compiled_graph.get_state(config).values
         
-        return format_api_response(task_id, current_state)
+        res_payload = format_api_response(task_id, current_state)
+        # Persist initial session state to SQLite database
+        save_session(task_id, payload.client_request, res_payload["status"], current_state)
+        
+        return res_payload
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Graph execution failed: {str(e)}")
@@ -87,12 +135,11 @@ def start_analysis(payload: AnalyzeRequest):
 @app.post("/analyze/{task_id}/clarify", summary="Submits client clarification answers and resumes.")
 def submit_clarification(task_id: str, payload: ClarifyRequest):
     config = {"configurable": {"thread_id": task_id}}
-    state_wrapper = compiled_graph.get_state(config)
+    state = get_or_hydrate_state(task_id)
     
-    if not state_wrapper.values:
+    if not state:
         raise HTTPException(status_code=404, detail="Task thread not found")
         
-    state = state_wrapper.values
     questions = state.get("clarification_questions", [])
     
     if len(payload.responses) != len(questions):
@@ -119,7 +166,10 @@ def submit_clarification(task_id: str, payload: ClarifyRequest):
         compiled_graph.invoke(None, config)
         
         current_state = compiled_graph.get_state(config).values
-        return format_api_response(task_id, current_state)
+        res_payload = format_api_response(task_id, current_state)
+        # Update session state in SQLite
+        save_session(task_id, current_state.get("client_request", ""), res_payload["status"], current_state)
+        return res_payload
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
@@ -128,9 +178,9 @@ def submit_clarification(task_id: str, payload: ClarifyRequest):
 @app.post("/analyze/{task_id}/approve-req", summary="Approves/edits requirements, resumes codebase impact analysis.")
 def approve_requirements(task_id: str, payload: ApproveReqRequest):
     config = {"configurable": {"thread_id": task_id}}
-    state_wrapper = compiled_graph.get_state(config)
+    state = get_or_hydrate_state(task_id)
     
-    if not state_wrapper.values:
+    if not state:
         raise HTTPException(status_code=404, detail="Task thread not found")
         
     # Update the requirements in the state
@@ -142,7 +192,10 @@ def approve_requirements(task_id: str, payload: ApproveReqRequest):
         compiled_graph.invoke(None, config)
         
         current_state = compiled_graph.get_state(config).values
-        return format_api_response(task_id, current_state)
+        res_payload = format_api_response(task_id, current_state)
+        # Update session state in SQLite
+        save_session(task_id, current_state.get("client_request", ""), res_payload["status"], current_state)
+        return res_payload
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
@@ -151,9 +204,9 @@ def approve_requirements(task_id: str, payload: ApproveReqRequest):
 @app.post("/analyze/{task_id}/approve-est", summary="Approves/edits estimates, resumes task breakdown and compilation.")
 def approve_estimates(task_id: str, payload: ApproveEstRequest):
     config = {"configurable": {"thread_id": task_id}}
-    state_wrapper = compiled_graph.get_state(config)
+    state = get_or_hydrate_state(task_id)
     
-    if not state_wrapper.values:
+    if not state:
         raise HTTPException(status_code=404, detail="Task thread not found")
         
     # Update the estimates in the state
@@ -173,7 +226,10 @@ def approve_estimates(task_id: str, payload: ApproveEstRequest):
             compiler = ProjectReportPDF()
             compiler.create_report(current_state, pdf_path)
             
-        return format_api_response(task_id, current_state)
+        res_payload = format_api_response(task_id, current_state)
+        # Update session state in SQLite
+        save_session(task_id, current_state.get("client_request", ""), res_payload["status"], current_state)
+        return res_payload
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
@@ -181,13 +237,11 @@ def approve_estimates(task_id: str, payload: ApproveEstRequest):
 
 @app.get("/analyze/{task_id}/status", summary="Gets the current execution status and values of a thread.")
 def get_task_status(task_id: str):
-    config = {"configurable": {"thread_id": task_id}}
-    state_wrapper = compiled_graph.get_state(config)
-    
-    if not state_wrapper.values:
+    state = get_or_hydrate_state(task_id)
+    if not state:
         raise HTTPException(status_code=404, detail="Task thread not found")
         
-    return format_api_response(task_id, state_wrapper.values)
+    return format_api_response(task_id, state)
 
 
 @app.get("/analyze/{task_id}/download", summary="Downloads the generated PDF report.")
@@ -243,6 +297,38 @@ def format_api_response(task_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
             "estimation": state.get("estimation"),
             "sprint_backlog": state.get("sprint_backlog"),
             "critic_passed": state.get("critic_passed"),
-            "critic_feedback": state.get("critic_feedback")
+            "critic_feedback": state.get("critic_feedback"),
+            "agent_logs": state.get("agent_logs", [])
         }
     }
+
+# ----------------------------------------------------
+# 4. Static File Endpoints (Web UI Dashboard)
+# ----------------------------------------------------
+
+STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+
+@app.get("/", response_class=FileResponse, summary="Serves the main Dashboard HTML interface.")
+def serve_dashboard_root():
+    index_path = os.path.join(STATIC_DIR, "index.html")
+    if not os.path.exists(index_path):
+        raise HTTPException(status_code=404, detail="Dashboard index.html not found. Check static resources.")
+    return FileResponse(index_path)
+
+@app.get("/static/{file_name}", summary="Serves static resources (styles, javascript).")
+def serve_static_file(file_name: str):
+    file_path = os.path.join(STATIC_DIR, file_name)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail=f"Static file {file_name} not found.")
+    
+    # Determine correct media type
+    media_type = "text/plain"
+    if file_name.endswith(".css"):
+        media_type = "text/css"
+    elif file_name.endswith(".js"):
+        media_type = "application/javascript"
+    elif file_name.endswith(".svg"):
+        media_type = "image/svg+xml"
+        
+    return FileResponse(file_path, media_type=media_type)
+

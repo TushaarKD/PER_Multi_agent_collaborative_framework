@@ -1,10 +1,13 @@
 # Project_work/agents.py
 import os
 import json
+import logging
 from typing import List, Dict, Any, Optional
 # pyrefly: ignore [missing-import]
 from dotenv import load_dotenv
 load_dotenv()
+
+logger = logging.getLogger("app")
 
 # pyrefly: ignore [missing-import]
 from pydantic import BaseModel, Field
@@ -20,7 +23,7 @@ from db_manager import search_docs, search_tickets, get_team_roster
 from code_scanner import CodeScanner
 
 # Read model configuration from environment or default to llama3
-MODEL_NAME = os.getenv("LLM_MODEL", "llama3")
+MODEL_NAME = os.getenv("LLM_MODEL", "hf.co/unsloth/gemma-4-12B-it-qat-GGUF:UD-Q4_K_XL")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 
 
@@ -120,7 +123,10 @@ def query_structured_llm(prompt_template: str, variables: Dict[str, Any], parser
 
 def requirements_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """Business PM Agent - extracts requirements or triggers clarification."""
-    print(">>> Running: Requirements Analyzer Agent")
+    logger.info("Requirements Analyzer Node started.")
+    
+    logs = list(state.get("agent_logs", []))
+    logs.append("Product Manager: Analyzing prompt detail and checking for vagueness...")
     
     prompt = """
     You are a Senior Product Manager. Your role is to analyze a raw client feature request.
@@ -153,23 +159,32 @@ def requirements_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     updated_state = {}
     if result.get("is_vague"):
         updated_state["is_vague"] = True
+        logger.info(f"PM Agent - request is vague. Questions generated: {result.get('clarification_questions')}")
+        logs.append("Product Manager: Request is vague. Awaiting client clarifications.")
         # Store questions for breakpoint interruption
         updated_state["next_action"] = "wait_for_clarification"
         updated_state["clarification_questions"] = result.get("clarification_questions", [])
     else:
         updated_state["is_vague"] = False
+        logger.info(f"PM Agent - requirements extracted functional={len(result.get('functional', []))}, non-functional={len(result.get('non_functional', []))}")
+        logs.append("Product Manager: Successfully drafted requirements. Awaiting PM/User review.")
         updated_state["requirements"] = {
             "functional": result.get("functional", []),
             "non_functional": result.get("non_functional", [])
         }
         updated_state["next_action"] = "wait_for_req_approval" # Trigger HITL breakpoint
         
+    updated_state["agent_logs"] = logs
     return updated_state
 
 
 def impact_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """System Architect Agent - traces files, routes, and DB impacts."""
-    print(">>> Running: Impact Analyzer Agent")
+    logger.info("Impact Analyzer Node started.")
+    
+    logs = list(state.get("agent_logs", []))
+    logs.append("System Architect: Scanning physical codebase directory and retrieving system design documents...")
+    logs.append("System Architect: Performing semantic code search and dependency mapping...")
     
     # Step 1: Scan physical directory structure via AST tools
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -211,7 +226,8 @@ def impact_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
     
     result = query_structured_llm(prompt, variables, ImpactOutput)
-    print(f"DEBUG: Impact Analyzer LLM result: {result}")
+    logger.info(f"System Architect - completed. Modified files: {result.get('modified_files')}, new files: {result.get('new_files')}, DB tables: {result.get('database_tables')}")
+    logs.append(f"System Architect: Code impact mapping completed. Target modifications: {len(result.get('modified_files', []))} files, {len(result.get('new_files', []))} new files.")
     
     return {
         "impact_analysis": {
@@ -219,13 +235,18 @@ def impact_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "new_files": result.get("new_files", []),
             "database_tables": result.get("database_tables", []),
             "justification": result.get("justification", "")
-        }
+        },
+        "agent_logs": logs
     }
 
 
 def estimator_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """Delivery Lead Agent - computes effort (3-point) and identifies risks."""
-    print(">>> Running: Effort & Risk Estimator Agent")
+    logger.info("Effort & Risk Estimator Node started.")
+    
+    logs = list(state.get("agent_logs", []))
+    logs.append("Delivery Lead: Retrieval of similar past tickets from database in progress...")
+    logs.append("Delivery Lead: Calculating 3-point estimation (optimistic, expected, pessimistic)...")
     
     # RAG search for historical similar tickets
     reqs_list = [r["desc"] for r in state["requirements"]["functional"]]
@@ -269,7 +290,8 @@ def estimator_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
     
     result = query_structured_llm(prompt, variables, EstimationOutput)
-    print(f"DEBUG: Estimator LLM result: {result}")
+    logger.info(f"Delivery Lead - expected hours={result.get('expected_hours')}, confidence={result.get('confidence_rating')}, risks count={len(result.get('risk_register', []))}")
+    logs.append("Delivery Lead: Effort and Risk assessment completed. Awaiting lead approval.")
     
     return {
         "estimation": {
@@ -280,13 +302,18 @@ def estimator_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "risk_register": result.get("risk_register", []),
             "justification": result.get("justification", "")
         },
-        "next_action": "wait_for_est_approval" # Trigger HITL breakpoint
+        "next_action": "wait_for_est_approval", # Trigger HITL breakpoint
+        "agent_logs": logs
     }
 
 
 def task_breakdown_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """Tech Lead Agent - breaks down tasks and maps developers based on skills/capacity."""
-    print(">>> Running: Task Breakdown & Resource Allocator Agent")
+    logger.info("Task Breakdown Node started.")
+    
+    logs = list(state.get("agent_logs", []))
+    logs.append("Tech Lead: Fetching team roster capacity and active skill sets...")
+    logs.append("Tech Lead: Deconstructing requirements into backlog sprint tasks...")
     
     # Retrieve mock developer roster
     roster = get_team_roster()
@@ -324,15 +351,21 @@ def task_breakdown_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     }
     
     result = query_structured_llm(prompt, variables, TaskBreakdownOutput)
+    logger.info(f"Tech Lead - sprint backlog generated. Allocated tasks count: {len(result.get('sprint_backlog', []))}")
+    logs.append(f"Tech Lead: Backlog construction finished. {len(result.get('sprint_backlog', []))} tasks generated and allocated.")
     
     return {
-        "sprint_backlog": result.get("sprint_backlog", [])
+        "sprint_backlog": result.get("sprint_backlog", []),
+        "agent_logs": logs
     }
 
 
 def critic_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     """Quality QA Agent - runs cross-consistency checks on the entire state."""
-    print(">>> Running: Quality Critic Agent")
+    logger.info("Quality Critic Node started.")
+    
+    logs = list(state.get("agent_logs", []))
+    logs.append("Quality Critic: Running validation logic and constraints verification...")
     
     prompt = """
     You are an automated Quality Gate/Critic. Review the consolidated output of the multi-agent planning pipeline for consistency.
@@ -366,10 +399,16 @@ def critic_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     validation_passed = result.get("validation_passed", False)
     feedback = result.get("feedback", "")
     
-    print(f"Validation Result: Passed={validation_passed} | Feedback: {feedback or 'None'}")
-    
+    if validation_passed:
+        logger.info("Quality Critic - validation passed successfully.")
+        logs.append("Quality Critic: Consolidated output checks passed. Preparing PDF report compilation...")
+    else:
+        logger.info(f"Quality Critic - validation failed. Feedback: {feedback}")
+        logs.append(f"Quality Critic: Rerouting for corrections. Feedback: {feedback}")
+        
     return {
         "critic_feedback": feedback,
         "critic_passed": validation_passed,
-        "next_action": "complete" if validation_passed else "re-route"
+        "next_action": "complete" if validation_passed else "re-route",
+        "agent_logs": logs
     }

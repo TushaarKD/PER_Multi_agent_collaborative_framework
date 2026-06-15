@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity Plan Engine - Multi-Agent Enterprise Planning Dashboard</title>
+    <!-- Google Fonts Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/index.css">
+</head>
+<body>
+    <div id="app-container">
+        <!-- Sidebar: History & Actions -->
+        <aside id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">🚀</div>
+                <div class="title-block">
+                    <h1>Antigravity Plan</h1>
+                    <span class="subtitle">Multi-Agent Engine</span>
+                </div>
+            </div>
+            
+            <button id="btn-new-session" class="btn btn-primary btn-block">
+                <span class="icon">+</span> New Analysis
+            </button>
+            
+            <div class="history-section">
+                <h2>Session History</h2>
+                <ul id="history-list">
+                    <li class="loading-placeholder">Loading history...</li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main id="workspace">
+            <!-- Header Status Bar -->
+            <header id="workspace-header">
+                <div class="status-info">
+                    <span class="status-label">Active Thread:</span>
+                    <span id="active-task-id" class="status-value">None</span>
+                    <span id="status-badge" class="badge">Idle</span>
+                </div>
+                
+                <!-- Wizard Navigation Indicators -->
+                <div class="wizard-steps">
+                    <div class="wizard-step active" data-step="1">1. Prompt</div>
+                    <div class="wizard-connector"></div>
+                    <div class="wizard-step" data-step="2">2. Clarify</div>
+                    <div class="wizard-connector"></div>
+                    <div class="wizard-step" data-step="3">3. Requirements</div>
+                    <div class="wizard-connector"></div>
+                    <div class="wizard-step" data-step="4">4. Estimation</div>
+                    <div class="wizard-connector"></div>
+                    <div class="wizard-step" data-step="5">5. Sprint Board</div>
+                </div>
+            </header>
+
+            <!-- Workspace Screen Content Views -->
+            <div id="content-pane">
+                
+                <!-- Screen 1: Prompt Input -->
+                <section id="screen-prompt" class="screen-view active">
+                    <div class="welcome-container">
+                        <h2>Automated Pre-Development Planning</h2>
+                        <p>Describe your feature request or system improvement prompt. The collaborative agent framework will run AST code navigation, ChromaDB historical context search, and compile a structured sprint plan.</p>
+                    </div>
+                    
+                    <div class="prompt-box-card">
+                        <textarea id="input-prompt" placeholder="Describe the feature request in detail (e.g., 'Add Stripe checkout support to routes and services, supporting guest checkout and USD currency only')"></textarea>
+                        
+                        <div class="prompt-actions">
+                            <div class="templates-list">
+                                <span class="template-chip" data-text="Add Stripe checkout support to routes and services, supporting guest checkout and USD currency only.">Stripe Checkout</span>
+                                <span class="template-chip" data-text="Implement JWT authentication middleware for API routes and configure a UserSession database model.">JWT Auth Setup</span>
+                                <span class="template-chip" data-text="Create a coupon code service in services/cart.py and add model structure to apply discounts.">Coupon Code API</span>
+                            </div>
+                            <button id="btn-submit-prompt" class="btn btn-accent">Initialize Analysis</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Screen 2: Clarification Q&A Chat -->
+                <section id="screen-clarify" class="screen-view">
+                    <div class="section-title-block">
+                        <h2>Elicitation Scope Elicitation</h2>
+                        <p>The PM agent flagged your initial request as too vague. Please answer these targeted questions to help establish system boundaries.</p>
+                    </div>
+                    
+                    <div class="card clarify-card">
+                        <form id="clarify-form">
+                            <div id="clarify-questions-container">
+                                <!-- Dynamically loaded questions go here -->
+                            </div>
+                            <button type="submit" class="btn btn-accent">Submit Answers</button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Screen 3: Requirements Validation Board -->
+                <section id="screen-requirements" class="screen-view">
+                    <div class="section-title-block">
+                        <h2>Review & Validate Requirements</h2>
+                        <p>Verify the functional and non-functional requirements extracted by the Product Manager agent. You can add new requirements, edit existing descriptions, or adjust priorities before proceeding.</p>
+                    </div>
+                    
+                    <!-- Functional Table -->
+                    <div class="card requirements-card">
+                        <h3>Functional Requirements</h3>
+                        <table class="req-table" id="table-functional">
+                            <thead>
+                                <tr>
+                                    <th width="15%">Req ID</th>
+                                    <th width="60%">Description</th>
+                                    <th width="15%">Priority</th>
+                                    <th width="10%">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Loaded dynamically -->
+                            </tbody>
+                        </table>
+                        <button id="btn-add-func" class="btn btn-secondary btn-sm">+ Add Functional</button>
+                    </div>
+
+                    <!-- Non-Functional Table -->
+                    <div class="card requirements-card">
+                        <h3>Non-Functional Requirements</h3>
+                        <table class="req-table" id="table-non-functional">
+                            <thead>
+                                <tr>
+                                    <th width="15%">Req ID</th>
+                                    <th width="60%">Description</th>
+                                    <th width="15%">Priority</th>
+                                    <th width="10%">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Loaded dynamically -->
+                            </tbody>
+                        </table>
+                        <button id="btn-add-non-func" class="btn btn-secondary btn-sm">+ Add Non-Functional</button>
+                    </div>
+                    
+                    <div class="action-footer">
+                        <button id="btn-approve-req" class="btn btn-accent">Confirm & Run Architectural Analysis</button>
+                    </div>
+                </section>
+
+                <!-- Screen 4: Code Impact & Estimation Dashboard -->
+                <section id="screen-estimation" class="screen-view">
+                    <div class="section-title-block">
+                        <h2>System Architectural Impact & Estimations</h2>
+                        <p>Analyze the codebase tables/files affected and adjust effort estimations. The estimates below are generated using historical similar tasks retrieved from our vector store.</p>
+                    </div>
+                    
+                    <div class="split-pane">
+                        <!-- Left Panel: Codebase AST File Map -->
+                        <div class="card pane-card">
+                            <h3>Impacted Codebase Files</h3>
+                            <div class="file-impact-list" id="impact-files-container">
+                                <!-- Loaded dynamically -->
+                            </div>
+                            
+                            <h3 class="margin-top">Database Tables Affected</h3>
+                            <div class="db-impact-list" id="impact-tables-container">
+                                <!-- Loaded dynamically -->
+                            </div>
+                        </div>
+                        
+                        <!-- Right Panel: Hours Slider Controls & Risk Registry -->
+                        <div class="card pane-card">
+                            <h3>Three-Point Effort Estimations</h3>
+                            
+                            <div class="slider-control">
+                                <div class="slider-header">
+                                    <span>Optimistic (Min) Hours</span>
+                                    <span class="value-display" id="val-opt">12 hrs</span>
+                                </div>
+                                <input type="range" id="slide-opt" min="1" max="100">
+                            </div>
+                            
+                            <div class="slider-control">
+                                <div class="slider-header">
+                                    <span>Expected (Likely) Hours</span>
+                                    <span class="value-display" id="val-exp">18 hrs</span>
+                                </div>
+                                <input type="range" id="slide-exp" min="1" max="100">
+                            </div>
+                            
+                            <div class="slider-control">
+                                <div class="slider-header">
+                                    <span>Pessimistic (Max) Hours</span>
+                                    <span class="value-display" id="val-pess">24 hrs</span>
+                                </div>
+                                <input type="range" id="slide-pess" min="1" max="100">
+                            </div>
+                            
+                            <h3 class="margin-top">Risk Register & Mitigations</h3>
+                            <div id="risks-container">
+                                <!-- Loaded dynamically -->
+                            </div>
+                            <button id="btn-add-risk" class="btn btn-secondary btn-sm">+ Add Risk</button>
+                        </div>
+                    </div>
+                    
+                    <div class="action-footer">
+                        <button id="btn-approve-est" class="btn btn-accent">Confirm & Allocate Sprint Backlog</button>
+                    </div>
+                </section>
+
+                <!-- Screen 5: Sprint Board & PDF Download -->
+                <section id="screen-backlog" class="screen-view">
+                    <div class="section-title-block">
+                        <h2>Sprint Backlog Allocated Task Board</h2>
+                        <p>Engineering tasks are allocated to developers based on task difficulty, capacity limits, and skill alignment checked by the automated Critic Node.</p>
+                    </div>
+                    
+                    <div class="kanban-outer">
+                        <div class="kanban-column">
+                            <h3>Sprint Backlog</h3>
+                            <div class="kanban-cards-list" id="sprint-backlog-container">
+                                <!-- Loaded dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="action-footer reports-footer">
+                        <div class="pdf-info">
+                            <span class="check-icon">✓</span>
+                            <div>
+                                <h4>Planning Report Ready</h4>
+                                <p>Structured PDF report has been generated with all analysis, files, and sprint allocations.</p>
+                            </div>
+                        </div>
+                        <button id="btn-download-pdf" class="btn btn-success">Download PDF Planning Report</button>
+                    </div>
+                </section>
+
+            </div>
+            
+            <!-- Live Thoughts Console -->
+            <div id="live-console">
+                <div class="console-header" id="console-header-toggle">
+                    <div class="console-title">
+                        <span class="console-pulse"></span>
+                        <h3>Live Agent Thoughts</h3>
+                    </div>
+                    <button id="btn-toggle-console" class="btn-console-toggle">Minimize</button>
+                </div>
+                <div class="console-body" id="console-logs">
+                    <div class="console-log-line system">Console initialized. Awaiting workflow launch...</div>
+                </div>
+            </div>
+            
+            <!-- Global Processing Loader -->
+            <div id="loader-overlay">
+                <div class="spinner"></div>
+                <p id="loader-text">Analyzing codebase structures...</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Edit/Add Modal dialog -->
+    <div id="modal-overlay">
+        <div class="modal-card">
+            <h3 id="modal-title">Edit Requirement</h3>
+            <div class="modal-body">
+                <textarea id="modal-textarea" rows="4"></textarea>
+                <div class="modal-priority-block" id="modal-priority-container">
+                    <label for="modal-priority-select">Priority:</label>
+                    <select id="modal-priority-select">
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button id="btn-modal-cancel" class="btn btn-secondary">Cancel</button>
+                <button id="btn-modal-save" class="btn btn-accent">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

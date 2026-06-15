@@ -1,6 +1,9 @@
 # Project_work/db_manager.py
 import os
 import json
+import sqlite3
+import logging
+from typing import Optional
 # pyrefly: ignore [missing-import]
 import chromadb
 # pyrefly: ignore [missing-import]
@@ -8,13 +11,15 @@ from chromadb.config import Settings
 # pyrefly: ignore [missing-import]
 from langchain_huggingface import HuggingFaceEmbeddings
 
+logger = logging.getLogger("app")
+
 # Define path configurations
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_DIR = os.path.join(BASE_DIR, "chroma_db")
 SEED_DATA_PATH = os.path.join(BASE_DIR, "simulated_repo", "seed_data.json")
 
 # Initialize embedding model locally (runs on GPU if available, else CPU)
-print("Initializing HuggingFace embedding model (all-MiniLM-L6-v2) locally...")
+logger.info("Initializing HuggingFace embedding model (all-MiniLM-L6-v2) locally...")
 embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
 
 # Wrapper for ChromaDB to use HuggingFace Embeddings
@@ -50,7 +55,7 @@ def seed_database():
     docs_col, tickets_col = get_or_create_collections()
 
     # Seed System Documentation
-    print("Seeding system documentation collection...")
+    logger.info("Seeding system documentation collection...")
     doc_ids = []
     doc_texts = []
     doc_metadatas = []
@@ -64,7 +69,7 @@ def seed_database():
         docs_col.add(ids=doc_ids, documents=doc_texts, metadatas=doc_metadatas)
 
     # Seed Historical Tickets
-    print("Seeding historical tickets collection...")
+    logger.info("Seeding historical tickets collection...")
     ticket_ids = []
     ticket_texts = []
     ticket_metadatas = []
@@ -92,10 +97,11 @@ def seed_database():
     if ticket_ids:
         tickets_col.add(ids=ticket_ids, documents=ticket_texts, metadatas=ticket_metadatas)
 
-    print("Database seeding completed successfully.")
+    logger.info("Database seeding completed successfully.")
 
 def search_docs(query: str, limit: int = 3) -> list:
     """Searches the system documentation collection for relevant modules."""
+    logger.info(f"Querying system documentation vector DB. Query: {query!r}")
     docs_col, _ = get_or_create_collections()
     results = docs_col.query(query_texts=[query], n_results=limit)
     
@@ -106,10 +112,12 @@ def search_docs(query: str, limit: int = 3) -> list:
                 "document": doc,
                 "metadata": meta
             })
+    logger.info(f"Retrieved {len(formatted_results)} system document matches.")
     return formatted_results
 
 def search_tickets(query: str, limit: int = 3) -> list:
     """Searches historical tickets for similar development tasks."""
+    logger.info(f"Querying historical tickets vector DB. Query: {query!r}")
     _, tickets_col = get_or_create_collections()
     results = tickets_col.query(query_texts=[query], n_results=limit)
     
@@ -125,6 +133,7 @@ def search_tickets(query: str, limit: int = 3) -> list:
                 "document": doc,
                 "metadata": metadata
             })
+    logger.info(f"Retrieved {len(formatted_results)} historical ticket matches.")
     return formatted_results
 
 def get_team_roster() -> list:
@@ -135,6 +144,81 @@ def get_team_roster() -> list:
         data = json.load(f)
     return data.get("team_roster", [])
 
+# SQLite Session History Database Configuration
+HISTORY_DB_PATH = os.path.join(BASE_DIR, "history.db")
+
+def init_history_db():
+    """Initializes the SQLite database for session history persistence."""
+    conn = sqlite3.connect(HISTORY_DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS sessions (
+            task_id TEXT PRIMARY KEY,
+            client_request TEXT NOT NULL,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            status TEXT NOT NULL,
+            state_data TEXT NOT NULL
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+def save_session(task_id: str, client_request: str, status: str, state_data: dict):
+    """Saves or updates a session's persistent state data in SQLite."""
+    logger.info(f"Saving session state to SQLite. task_id={task_id}, status={status}")
+    init_history_db()  # Ensure table exists
+    conn = sqlite3.connect(HISTORY_DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO sessions (task_id, client_request, status, state_data)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(task_id) DO UPDATE SET
+            status=excluded.status,
+            state_data=excluded.state_data
+    """, (task_id, client_request, status, json.dumps(state_data)))
+    conn.commit()
+    conn.close()
+
+def get_session(task_id: str) -> Optional[dict]:
+    """Retrieves a single session state from the SQLite database."""
+    logger.info(f"Retrieving session state from SQLite. task_id={task_id}")
+    init_history_db()
+    conn = sqlite3.connect(HISTORY_DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT client_request, status, state_data FROM sessions WHERE task_id = ?", (task_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if row:
+        return {
+            "task_id": task_id,
+            "client_request": row[0],
+            "status": row[1],
+            "state_data": json.loads(row[2])
+        }
+    return None
+
+def list_sessions() -> list:
+    """Lists all stored sessions metadata ordered by date (newest first)."""
+    logger.info("Listing all historical session metadata from SQLite.")
+    init_history_db()
+    conn = sqlite3.connect(HISTORY_DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT task_id, client_request, timestamp, status FROM sessions ORDER BY timestamp DESC")
+    rows = cursor.fetchall()
+    conn.close()
+    
+    sessions_list = []
+    for r in rows:
+        sessions_list.append({
+            "task_id": r[0],
+            "client_request": r[1],
+            "timestamp": r[2],
+            "status": r[3]
+        })
+    logger.info(f"Found {len(sessions_list)} sessions in SQLite.")
+    return sessions_list
+
 if __name__ == "__main__":
-    # Seed the database when run directly
+    # Seed the database and initialize the history schema when run directly
     seed_database()
+    init_history_db()

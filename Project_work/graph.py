@@ -32,6 +32,7 @@ class AgentState(TypedDict):
     critic_passed: bool
     critic_feedback: str
     next_action: str
+    agent_logs: List[str]
 
 # ----------------------------------------------------
 # 2. Conditional Edge Routes

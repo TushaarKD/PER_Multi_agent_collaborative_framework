@@ -190,7 +190,7 @@ The API is structured around Human-in-the-Loop (HITL) breakpoints in LangGraph:
 ### 1. Configuration (Environment Variables)
 The application reads configuration from a `.env` file located at the root of the workspace. If you need to customize variables (e.g. to run Gemma 4 instead of Llama 3), update or create the `.env` file with the following variables:
 ```env
-LLM_MODEL=hf.co/unsloth/gemma-4-26B-A4B-it-qat-GGUF:UD-Q4_K_XL
+LLM_MODEL=hf.co/unsloth/gemma-4-12B-it-qat-GGUF:UD-Q4_K_XL
 OLLAMA_HOST=http://localhost:11434
 ```
 
