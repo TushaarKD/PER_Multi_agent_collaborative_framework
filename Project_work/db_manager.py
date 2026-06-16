@@ -16,7 +16,7 @@ logger = logging.getLogger("app")
 # Define path configurations
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_DIR = os.path.join(BASE_DIR, "chroma_db")
-SEED_DATA_PATH = os.path.join(BASE_DIR, "simulated_repo", "seed_data.json")
+SEED_DATA_PATH = os.path.join(BASE_DIR, "simulated_repo", "oscar_seed_data.json")
 
 # Initialize embedding model locally (runs on GPU if available, else CPU)
 logger.info("Initializing HuggingFace embedding model (all-MiniLM-L6-v2) locally...")
@@ -49,8 +49,15 @@ def seed_database():
     if not os.path.exists(SEED_DATA_PATH):
         raise FileNotFoundError(f"Seed data file not found at {SEED_DATA_PATH}")
 
-    with open(SEED_DATA_PATH, "r") as f:
+    with open(SEED_DATA_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
+
+    # Clear existing collections to refresh seeds
+    try:
+        client.delete_collection(name="system_documentation")
+        client.delete_collection(name="historical_tickets")
+    except Exception:
+        pass
 
     docs_col, tickets_col = get_or_create_collections()
 
@@ -81,7 +88,9 @@ def seed_database():
             f"Title: {ticket['title']}\n"
             f"Description: {ticket['description']}\n"
             f"Complexity: {ticket['complexity']}\n"
-            f"Impacted areas: {', '.join(ticket['code_changes'])}"
+            f"Impacted areas: {', '.join(ticket['code_changes'])}\n"
+            f"Root Cause Analysis: {ticket.get('root_cause_analysis', 'N/A')}\n"
+            f"Resolution Artifacts: {ticket.get('resolution_artifacts', 'N/A')}"
         )
         ticket_texts.append(text_rep)
         ticket_metadatas.append({
@@ -91,7 +100,9 @@ def seed_database():
             "estimated_hours": ticket["estimated_hours"],
             "actual_hours": ticket["actual_hours"],
             "risks": json.dumps(ticket["risks"]),
-            "code_changes": json.dumps(ticket["code_changes"])
+            "code_changes": json.dumps(ticket["code_changes"]),
+            "root_cause_analysis": ticket.get("root_cause_analysis", "N/A"),
+            "resolution_artifacts": ticket.get("resolution_artifacts", "N/A")
         })
         
     if ticket_ids:
@@ -137,10 +148,16 @@ def search_tickets(query: str, limit: int = 3) -> list:
     return formatted_results
 
 def get_team_roster() -> list:
-    """Loads and returns the team roster from seed_data.json."""
+    """Loads and returns the team roster, prioritizing dynamic_roster.json if extracted from Git log."""
+    dynamic_path = os.path.join(BASE_DIR, "simulated_repo", "dynamic_roster.json")
+    if os.path.exists(dynamic_path):
+        logger.info("Loading dynamic developer roster extracted from Git log.")
+        with open(dynamic_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+            
     if not os.path.exists(SEED_DATA_PATH):
         return []
-    with open(SEED_DATA_PATH, "r") as f:
+    with open(SEED_DATA_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
     return data.get("team_roster", [])
 
@@ -217,6 +234,16 @@ def list_sessions() -> list:
         })
     logger.info(f"Found {len(sessions_list)} sessions in SQLite.")
     return sessions_list
+
+def delete_session(task_id: str):
+    """Deletes a session from the SQLite database."""
+    logger.info(f"Deleting session from SQLite. task_id={task_id}")
+    init_history_db()
+    conn = sqlite3.connect(HISTORY_DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM sessions WHERE task_id = ?", (task_id,))
+    conn.commit()
+    conn.close()
 
 if __name__ == "__main__":
     # Seed the database and initialize the history schema when run directly

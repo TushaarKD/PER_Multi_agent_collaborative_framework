@@ -1,0 +1,9 @@
+{
+  "catalogue": [],
+  "partner": ["catalogue"],
+  "basket": ["catalogue", "partner"],
+  "shipping": ["basket"],
+  "payment": [],
+  "order": ["basket", "partner", "shipping", "payment"],
+  "checkout": ["order", "shipping", "basket", "payment"]
+}

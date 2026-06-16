@@ -1,0 +1,78 @@
+{
+  "system_documentation": [
+    {
+      "module": "Checkout and Session Placement (src/oscar/apps/checkout/mixins.py, views.py)",
+      "description": "Manages customer checkout state, guest checkout checks, order preparation, and payment validation. Interacts with checkout view containers. Key methods include place_order and handle_payment. Checkout transactions must enforce database safety blocks."
+    },
+    {
+      "module": "Order Persistence Lifecycle (src/oscar/apps/order/models.py, utils.py)",
+      "description": "Handles Order entity storage and state transitions (Pending, Paid, Shipped, Cancelled). Order placement writes touch order lines, shipping addresses, and stock allocations, and must run inside transactional contexts to prevent high-concurrency database deadlocks."
+    },
+    {
+      "module": "Basket Session Cart (src/oscar/apps/basket/models.py, views.py)",
+      "description": "Maintains items selected by the customer before checkout. Integrates Basket and BasketLine models. Core functions are add_product and submit. Triggers basket status changes from open to submitted upon successful payment."
+    },
+    {
+      "module": "Partner & Stock Record Pricing (src/oscar/apps/partner/models.py, strategy.py)",
+      "description": "Handles pricing strategies, tax calculation, stock allocation, and vendor fulfillment records. Integrates product stock record items (StockRecord, Partner). Custom Strategy modules decide final price calculation during checkout."
+    },
+    {
+      "module": "Vouchers & Coupon Codes (src/oscar/apps/voucher/models.py, views.py)",
+      "description": "Provides features to create, search, and apply single-use or multi-use vouchers (promo codes) during checkout. Vouchers link to offers to apply discounts on basket totals. Key models include Voucher, VoucherSet, and VoucherApplication."
+    },
+    {
+      "module": "Offers & Discounts (src/oscar/apps/offer/models.py, views.py)",
+      "description": "Implements conditional pricing, product range discounts, and basket-level discounts (e.g. Buy One Get One Free, 10% off specific items). Key models are ConditionalOffer, Condition, and Benefit. Calculations run dynamically through strategy and check modules."
+    },
+    {
+      "module": "Shipping Methods & Rates (src/oscar/apps/shipping/models.py, repository.py)",
+      "description": "Configures delivery methods and rates (such as weight-based, flat-rate, or free shipping). Dynamic rates are queried from the Shipping Repository class during checkout, which determines available options for a checkout basket."
+    },
+    {
+      "module": "Wishlists & Save for Later (src/oscar/apps/wishlists/models.py, views.py)",
+      "description": "Allows logged-in customers to create named lists of products to purchase later. Supports multiple wishlists per customer and merging baskets with wishlists. Key models are WishList and Line."
+    },
+    {
+      "module": "Customer Accounts & Profiles (src/oscar/apps/customer/models.py, views.py)",
+      "description": "Handles user registration, profile management, address books, order history access, and sending transactional emails (like order confirmation, shipping updates). Key models include UserAddress, Email, and ProductAlert."
+    }
+  ],
+  "historical_tickets": [
+    {
+      "ticket_id": "HIST-OSCAR-201",
+      "title": "Fix database deadlock during order save",
+      "description": "Under high checkout traffic during flash sales, the database locks up and checkouts fail.",
+      "complexity": "High",
+      "code_changes": ["src/oscar/apps/checkout/mixins.py (CheckoutSessionMixin)"],
+      "estimated_hours": 16,
+      "actual_hours": 20,
+      "risks": ["Transaction timeout in database", "Race condition if basket is cleared before order is placed"],
+      "root_cause_analysis": "Concurrent saves on Order models in place_order lacked transaction boundaries, leading to database lockups.",
+      "resolution_artifacts": "Modified src/oscar/apps/checkout/mixins.py to wrap checkout and order creation commands inside a Django transaction context: with transaction.atomic():"
+    },
+    {
+      "ticket_id": "HIST-OSCAR-202",
+      "title": "Template exception on catalogues page",
+      "description": "Product detail pages throw AttributeError when fetching related upsell products.",
+      "complexity": "Medium",
+      "code_changes": ["src/oscar/apps/catalogue/views.py (ProductDetailView)"],
+      "estimated_hours": 8,
+      "actual_hours": 10,
+      "risks": ["Catalogue views slow rendering"],
+      "root_cause_analysis": "The Catalogue view expected upsell products method to return a list, but it returned None under certain missing attributes scenarios.",
+      "resolution_artifacts": "Refactored src/oscar/apps/catalogue/views.py get_upsell_products to return an empty array [] as fallback instead of None."
+    },
+    {
+      "ticket_id": "HIST-OSCAR-203",
+      "title": "Payment gateway timeout latency handling",
+      "description": "Checkout hangs indefinitely when external payment gateway connection latency is high.",
+      "complexity": "Medium",
+      "code_changes": ["src/oscar/apps/checkout/mixins.py (CheckoutSessionMixin)"],
+      "estimated_hours": 12,
+      "actual_hours": 14,
+      "risks": ["API connection drops", "Multiple token requests leading to duplicate charges"],
+      "root_cause_analysis": "Stripe gateway adapter integration lacked a request timeout setting, causing checkout processes to block indefinitely.",
+      "resolution_artifacts": "Modified checkout payment mixin handler to pass explicit timeout=5.0 parameters to Stripe Charge create requests."
+    }
+  ]
+}

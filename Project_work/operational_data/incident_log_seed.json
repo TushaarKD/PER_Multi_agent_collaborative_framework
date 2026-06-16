@@ -1,0 +1,23 @@
+[
+  {
+    "incident_id": "INCIDENT-001",
+    "title": "Database Deadlock in Order Placement",
+    "description": "Database deadlock detected during concurrent checkout operations in order placement.",
+    "error_log": "2026-06-15 14:32:01,847 - ERROR - oscar.apps.checkout.views - Database deadlock occurred: operational error (1213, \"Deadlock found when trying to get lock; try restarting transaction\") during order save in oscar.apps.order.models.Order.save()\nStacktrace:\n  File \"src/oscar/apps/checkout/views.py\", line 124, in submit\n    self.handle_order_placement(...)\n  File \"src/oscar/apps/checkout/mixins.py\", line 87, in place_order\n    order.save()",
+    "target_module": "checkout"
+  },
+  {
+    "incident_id": "INCIDENT-002",
+    "title": "Template Rendering Crash in Catalogue",
+    "description": "Missing context variables in the upsell products method crashes product pages.",
+    "error_log": "2026-06-15 15:10:44,112 - ERROR - django.request - Internal Server Error: /catalogue/book-python-coding_12/\nTraceback:\n  File \"src/oscar/apps/catalogue/views.py\", line 42, in get_context_data\n    context['upsell_products'] = self.get_upsell_products(product)\nAttributeError: 'NoneType' object has no attribute 'upsell_products'",
+    "target_module": "catalogue"
+  },
+  {
+    "incident_id": "INCIDENT-003",
+    "title": "Payment Gateway API Timeout Latency",
+    "description": "External payment stripe provider lacks a read timeout, hanging requests under latency.",
+    "error_log": "2026-06-15 15:45:12,324 - WARNING - oscar.apps.checkout.mixins - Stripe API connection latency high (timeout elapsed)\nTraceback:\n  File \"src/oscar/apps/checkout/mixins.py\", line 204, in handle_payment\n    response = stripe.Charge.create(amount=total, currency='usd', source=token)\n  File \"urllib3/connectionpool.py\", line 443, in _make_request\nReadTimeoutError: HTTPSConnectionPool(host='api.stripe.com', port=443): Read timed out.",
+    "target_module": "checkout"
+  }
+]

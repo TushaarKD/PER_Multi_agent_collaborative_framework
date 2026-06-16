@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Antigravity Plan Engine - Multi-Agent Enterprise Planning Dashboard</title>
+    <title>Multi-Agent Collaborative Framework - Enterprise Planning Dashboard</title>
     <!-- Google Fonts Outfit & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,16 +15,34 @@
         <!-- Sidebar: History & Actions -->
         <aside id="sidebar">
             <div class="sidebar-header">
-                <div class="logo">🚀</div>
                 <div class="title-block">
-                    <h1>Antigravity Plan</h1>
-                    <span class="subtitle">Multi-Agent Engine</span>
+                    <h1>Collaborative Framework</h1>
+                    <span class="subtitle">Multi-Agent Collaborative Framework</span>
                 </div>
             </div>
             
             <button id="btn-new-session" class="btn btn-primary btn-block">
                 <span class="icon">+</span> New Analysis
             </button>
+
+            <!-- Simulated Outages -->
+            <div class="incidents-section" style="margin-top: 24px;">
+                <h2>System Outages / Logs</h2>
+                <ul id="incidents-list">
+                    <li class="incident-item" data-incident="INCIDENT-001">
+                        <div class="incident-title">Deadlock in Checkout</div>
+                        <div class="incident-meta">Checkout & Order App</div>
+                    </li>
+                    <li class="incident-item" data-incident="INCIDENT-002">
+                        <div class="incident-title">AttributeError in Catalogue</div>
+                        <div class="incident-meta">Catalogue Detail View</div>
+                    </li>
+                    <li class="incident-item" data-incident="INCIDENT-003">
+                        <div class="incident-title">Connection Timeout</div>
+                        <div class="incident-meta">Stripe Webhook Gateway</div>
+                    </li>
+                </ul>
+            </div>
             
             <div class="history-section">
                 <h2>Session History</h2>
@@ -42,6 +60,7 @@
                     <span class="status-label">Active Thread:</span>
                     <span id="active-task-id" class="status-value">None</span>
                     <span id="status-badge" class="badge">Idle</span>
+                    <button id="btn-cancel-analysis" class="btn btn-secondary btn-sm" style="display: none; background: #fef2f2; color: #991b1b; border: 1px solid #fee2e2; margin-left: 12px; font-weight: 500;">Cancel Analysis</button>
                 </div>
                 
                 <!-- Wizard Navigation Indicators -->
@@ -65,7 +84,7 @@
                 <section id="screen-prompt" class="screen-view active">
                     <div class="welcome-container">
                         <h2>Automated Pre-Development Planning</h2>
-                        <p>Describe your feature request or system improvement prompt. The collaborative agent framework will run AST code navigation, ChromaDB historical context search, and compile a structured sprint plan.</p>
+                        <p>Describe your feature request or select a simulated outage log from the left panel. The collaborative agent framework will run AST code navigation, ChromaDB historical context search, and compile a structured sprint plan.</p>
                     </div>
                     
                     <div class="prompt-box-card">
@@ -73,9 +92,8 @@
                         
                         <div class="prompt-actions">
                             <div class="templates-list">
-                                <span class="template-chip" data-text="Add Stripe checkout support to routes and services, supporting guest checkout and USD currency only.">Stripe Checkout</span>
-                                <span class="template-chip" data-text="Implement JWT authentication middleware for API routes and configure a UserSession database model.">JWT Auth Setup</span>
-                                <span class="template-chip" data-text="Create a coupon code service in services/cart.py and add model structure to apply discounts.">Coupon Code API</span>
+                                <span class="template-chip" data-text="Add support to check shipping strategies for digital products, setting shipping method price to zero if products are virtual.">Virtual Shipping</span>
+                                <span class="template-chip" data-text="Implement customized partner strategies in strategy.py to allow dynamic item stock check.">Strategy Inventory</span>
                             </div>
                             <button id="btn-submit-prompt" class="btn btn-accent">Initialize Analysis</button>
                         </div>
@@ -87,6 +105,16 @@
                     <div class="section-title-block">
                         <h2>Elicitation Scope Elicitation</h2>
                         <p>The PM agent flagged your initial request as too vague. Please answer these targeted questions to help establish system boundaries.</p>
+                    </div>
+                    
+                    <!-- Clarification Warning Alert -->
+                    <div id="clarify-reason-card" class="card critic-feedback-alert" style="display: none; border-left: 4px solid var(--color-warning); background: #fffbeb; margin-bottom: 20px; padding: 16px; border-radius: 8px;">
+                        <h3 style="color: #b45309; margin-top: 0; margin-bottom: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 600;">
+                            <span style="font-size: 18px;">⚠️</span> Clarification Required
+                        </h3>
+                        <div id="clarify-reason-text" style="color: #78350f; font-size: 13px; line-height: 1.5; font-family: var(--font-body);">
+                            <!-- Dynamically loaded reason -->
+                        </div>
                     </div>
                     
                     <div class="card clarify-card">
@@ -104,6 +132,16 @@
                     <div class="section-title-block">
                         <h2>Review & Validate Requirements</h2>
                         <p>Verify the functional and non-functional requirements extracted by the Product Manager agent. You can add new requirements, edit existing descriptions, or adjust priorities before proceeding.</p>
+                    </div>
+                    
+                    <!-- Critic Correction Feedback Warning Alert -->
+                    <div id="requirements-critic-feedback" class="card critic-feedback-alert" style="display: none; border-left: 4px solid var(--color-danger); background: #fef2f2; margin-bottom: 20px; padding: 16px; border-radius: 8px;">
+                        <h3 style="color: #991b1b; margin-top: 0; margin-bottom: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 600;">
+                            <span style="font-size: 18px;">⚠️</span> Quality Critic Validation Feedback & Suggested Fixes
+                        </h3>
+                        <div id="requirements-critic-text" style="color: #7f1d1d; font-size: 13px; line-height: 1.5; font-family: var(--font-body);">
+                            <!-- Dynamically loaded feedback -->
+                        </div>
                     </div>
                     
                     <!-- Functional Table -->
@@ -227,6 +265,14 @@
                         </div>
                     </div>
                     
+                    <!-- Compliance Audit checklist -->
+                    <div class="card compliance-audit-card" id="compliance-card">
+                        <h3>Security & Policy Governance Audit</h3>
+                        <div id="compliance-results-container">
+                            <!-- Loaded dynamically from critic_feedback -->
+                        </div>
+                    </div>
+                    
                     <div class="action-footer reports-footer">
                         <div class="pdf-info">
                             <span class="check-icon">✓</span>
@@ -244,14 +290,31 @@
             <!-- Live Thoughts Console -->
             <div id="live-console">
                 <div class="console-header" id="console-header-toggle">
-                    <div class="console-title">
-                        <span class="console-pulse"></span>
-                        <h3>Live Agent Thoughts</h3>
+                    <div class="console-tabs" style="display: flex; gap: 8px; align-items: center;">
+                        <span class="console-pulse" style="margin-right: 4px;"></span>
+                        <button id="tab-logs" class="btn-console-tab active">Live Logs</button>
+                        <span style="color: #334155; font-size: 11px;">|</span>
+                        <button id="tab-chat" class="btn-console-tab">Agent Consultant Chat</button>
                     </div>
                     <button id="btn-toggle-console" class="btn-console-toggle">Minimize</button>
                 </div>
+                
+                <!-- Tab Pane 1: Logs -->
                 <div class="console-body" id="console-logs">
                     <div class="console-log-line system">Console initialized. Awaiting workflow launch...</div>
+                </div>
+                
+                <!-- Tab Pane 2: Chat -->
+                <div class="console-body" id="console-chat" style="display: none; flex-direction: column; height: 100%; padding: 12px; gap: 8px; background: #05080e;">
+                    <div id="chat-messages" style="flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-height: 120px; padding-right: 8px;">
+                        <div class="chat-message agent">
+                            <strong>Agent Consultant:</strong> Hello! Ask me any questions about the Django-Oscar project, files, requirements, or sprint policies. I am fully aware of the workspace structures.
+                        </div>
+                    </div>
+                    <div class="chat-input-bar" style="display: flex; gap: 8px; border-top: 1px solid #1e293b; padding-top: 8px; margin-top: auto;">
+                        <input type="text" id="chat-input" placeholder="Ask about existing features, deadlocks, Stripe configuration..." style="flex-grow: 1; background: #0f172a; border: 1px solid #1e293b; color: #fff; border-radius: 6px; padding: 6px 12px; font-size: 12px; outline: none; font-family: var(--font-body);">
+                        <button id="btn-send-chat" class="btn btn-accent btn-sm" style="padding: 4px 14px;">Send</button>
+                    </div>
                 </div>
             </div>
             
@@ -281,6 +344,23 @@
             <div class="modal-actions">
                 <button id="btn-modal-cancel" class="btn btn-secondary">Cancel</button>
                 <button id="btn-modal-save" class="btn btn-accent">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cancel Confirmation Modal -->
+    <div id="cancel-modal-overlay">
+        <div class="modal-card" style="width: 440px;">
+            <h3>Cancel Analysis Flow</h3>
+            <div class="modal-body">
+                <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0;">
+                    You are canceling the active analysis thread. Would you like to keep this session in your history to resume later, or delete it permanently?
+                </p>
+            </div>
+            <div class="modal-actions">
+                <button id="btn-cancel-keep" class="btn btn-secondary">Keep in History</button>
+                <button id="btn-cancel-clean" class="btn btn-accent" style="background: var(--color-danger); color: #ffffff;">Delete Permanently</button>
+                <button id="btn-cancel-dismiss" class="btn btn-secondary" style="border: none; background: transparent; color: var(--text-muted);">Go Back</button>
             </div>
         </div>
     </div>

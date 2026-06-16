@@ -16,6 +16,13 @@ const statusBadge = document.getElementById("status-badge");
 const loaderOverlay = document.getElementById("loader-overlay");
 const loaderText = document.getElementById("loader-text");
 
+// Cancel System Elements
+const btnCancelAnalysis = document.getElementById("btn-cancel-analysis");
+const cancelModalOverlay = document.getElementById("cancel-modal-overlay");
+const btnCancelKeep = document.getElementById("btn-cancel-keep");
+const btnCancelClean = document.getElementById("btn-cancel-clean");
+const btnCancelDismiss = document.getElementById("btn-cancel-dismiss");
+
 // Screens
 const screenPrompt = document.getElementById("screen-prompt");
 const screenClarify = document.getElementById("screen-clarify");
@@ -109,6 +116,40 @@ function setupEventListeners() {
     btnModalCancel.addEventListener("click", closeModal);
     btnModalSave.addEventListener("click", saveModalChanges);
 
+    // Incident selection mapping
+    const incidentPrompts = {
+        "INCIDENT-001": `[ERROR] Database deadlock occurred: operational error (1213, "Deadlock found when trying to get lock; try restarting transaction") during order save in oscar.apps.order.models.Order.save()
+Stacktrace:
+  File "src/oscar/apps/checkout/views.py", line 124, in submit
+    self.handle_order_placement(...)
+  File "src/oscar/apps/checkout/mixins.py", line 87, in place_order
+    order.save()`,
+        
+        "INCIDENT-002": `[ERROR] django.request - Internal Server Error: /catalogue/book-python-coding_12/
+Traceback:
+  File "src/oscar/apps/catalogue/views.py", line 42, in get_context_data
+    context['upsell_products'] = self.get_upsell_products(product)
+AttributeError: 'NoneType' object has no attribute 'upsell_products'`,
+        
+        "INCIDENT-003": `[WARNING] Stripe API connection latency high (timeout elapsed)
+Traceback:
+  File "src/oscar/apps/checkout/mixins.py", line 204, in handle_payment
+    response = stripe.Charge.create(amount=total, currency='usd', source=token)
+  File "urllib3/connectionpool.py", line 443, in _make_request
+ReadTimeoutError: HTTPSConnectionPool(host='api.stripe.com', port=443): Read timed out.`
+    };
+
+    document.querySelectorAll(".incident-item").forEach(item => {
+        item.addEventListener("click", () => {
+            const code = item.getAttribute("data-incident");
+            const promptText = incidentPrompts[code];
+            if (promptText) {
+                resetWorkspace();
+                inputPrompt.value = promptText;
+            }
+        });
+    });
+
     // Console toggle
     const liveConsole = document.getElementById("live-console");
     const btnToggleConsole = document.getElementById("btn-toggle-console");
@@ -127,6 +168,75 @@ function setupEventListeners() {
         toggleConsole();
     });
     consoleHeaderToggle.addEventListener("click", toggleConsole);
+
+    // Console Tabs switching
+    const tabLogs = document.getElementById("tab-logs");
+    const tabChat = document.getElementById("tab-chat");
+    const consoleLogs = document.getElementById("console-logs");
+    const consoleChat = document.getElementById("console-chat");
+
+    if (tabLogs && tabChat && consoleLogs && consoleChat) {
+        tabLogs.addEventListener("click", (e) => {
+            e.stopPropagation();
+            tabLogs.classList.add("active");
+            tabChat.classList.remove("active");
+            consoleLogs.style.display = "flex";
+            consoleChat.style.display = "none";
+            if (liveConsole.classList.contains("minimized")) {
+                toggleConsole();
+            }
+        });
+
+        tabChat.addEventListener("click", (e) => {
+            e.stopPropagation();
+            tabChat.classList.add("active");
+            tabLogs.classList.remove("active");
+            consoleLogs.style.display = "none";
+            consoleChat.style.display = "flex";
+            if (liveConsole.classList.contains("minimized")) {
+                toggleConsole();
+            }
+        });
+    }
+
+    // Chat sending controls
+    const chatInput = document.getElementById("chat-input");
+    const btnSendChat = document.getElementById("btn-send-chat");
+    if (chatInput && btnSendChat) {
+        btnSendChat.addEventListener("click", (e) => {
+            e.stopPropagation();
+            sendChatMessage();
+        });
+        chatInput.addEventListener("keydown", (e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") {
+                sendChatMessage();
+            }
+        });
+    }
+
+    // Cancel analysis event listeners
+    btnCancelAnalysis.addEventListener("click", () => {
+        if (activeTaskId) {
+            cancelModalOverlay.classList.add("active");
+        }
+    });
+
+    btnCancelDismiss.addEventListener("click", () => {
+        cancelModalOverlay.classList.remove("active");
+    });
+
+    btnCancelKeep.addEventListener("click", () => {
+        cancelModalOverlay.classList.remove("active");
+        resetWorkspace();
+    });
+
+    btnCancelClean.addEventListener("click", () => {
+        cancelModalOverlay.classList.remove("active");
+        if (activeTaskId) {
+            deleteSessionPermanently(activeTaskId);
+        }
+    });
 }
 
 // ----------------------------------------------------
@@ -166,6 +276,25 @@ async function loadSessionHistory() {
         });
     } catch (e) {
         console.error("Error loading session history", e);
+    }
+}
+
+async function deleteSessionPermanently(taskId) {
+    showLoader("Deleting session permanently...");
+    try {
+        const res = await fetch(`/analyze/${taskId}`, {
+            method: "DELETE"
+        });
+        const result = await res.json();
+        if (result.status === "success") {
+            resetWorkspace();
+        } else {
+            alert("Failed to delete session: " + result.detail);
+        }
+    } catch (e) {
+        alert("Error deleting session: " + e.message);
+    } finally {
+        hideLoader();
     }
 }
 
@@ -312,6 +441,13 @@ function renderState(apiResponse) {
     statusBadge.textContent = currentStatus.replace("_", " ");
     statusBadge.className = `badge ${currentStatus.toLowerCase()}`;
     
+    // Toggle Cancel Analysis button visibility
+    if (activeTaskId) {
+        btnCancelAnalysis.style.display = "inline-flex";
+    } else {
+        btnCancelAnalysis.style.display = "none";
+    }
+    
     // Determine the workflow step index
     let stepIndex = 1;
     if (currentStatus === "AWAITING_CLARIFICATION") stepIndex = 2;
@@ -348,8 +484,57 @@ function renderState(apiResponse) {
         renderSprintBacklog();
     }
     
-    // Render console logs
-    renderConsoleLogs(stateData ? (stateData.agent_logs || []) : []);
+    // Render console logs & chat messages
+    const logsData = stateData ? (stateData.agent_logs || []) : [];
+    renderConsoleLogs(logsData);
+    renderChatMessages(logsData);
+
+    // Render compliance details if available (Screen 5)
+    const complianceCard = document.getElementById("compliance-card");
+    const complianceContainer = document.getElementById("compliance-results-container");
+    
+    if (complianceCard && complianceContainer && stateData) {
+        if (stateData.critic_passed || stateData.critic_feedback) {
+            complianceCard.style.display = "block";
+            const feedbackText = stateData.critic_feedback || "";
+            let formattedHtml = feedbackText
+                .replace(/### (.*)/g, '<h4>$1</h4>')
+                .replace(/- \*\*\[PASS\] (.*?)\*\*: (.*)/g, '<li><span style="color:#10b981;font-weight:bold;margin-right:6px;">✓</span> <strong>$1</strong>: $2</li>')
+                .replace(/- \*\*\[FAIL\] (.*?)\*\*: (.*)/g, '<li><span style="color:#ef4444;font-weight:bold;margin-right:6px;">✗</span> <strong>$1</strong>: $2</li>')
+                .replace(/\n/g, '<br>');
+                
+            if (formattedHtml.includes("<li>")) {
+                formattedHtml = `<ul>${formattedHtml}</ul>`;
+            }
+            complianceContainer.innerHTML = formattedHtml || "No audit feedback provided.";
+        } else {
+            complianceCard.style.display = "none";
+        }
+    } else if (complianceCard) {
+        complianceCard.style.display = "none";
+    }
+
+    // Render critic warning box on requirements screen (Screen 3) if validation failed
+    const reqCriticFeedback = document.getElementById("requirements-critic-feedback");
+    const reqCriticText = document.getElementById("requirements-critic-text");
+    if (reqCriticFeedback && reqCriticText && stateData) {
+        if (stateData.critic_feedback && !stateData.critic_passed) {
+            reqCriticFeedback.style.display = "block";
+            const feedbackText = stateData.critic_feedback || "";
+            let formattedHtml = feedbackText
+                .replace(/### (.*)/g, '<h4>$1</h4>')
+                .replace(/- \*\*\[PASS\] (.*?)\*\*: (.*)/g, '<li><span style="color:#16a34a;font-weight:bold;margin-right:6px;">✓</span> <strong>$1</strong>: $2</li>')
+                .replace(/- \*\*\[FAIL\] (.*?)\*\*: (.*)/g, '<li><span style="color:#dc2626;font-weight:bold;margin-right:6px;">✗</span> <strong>$1</strong>: $2</li>')
+                .replace(/\n/g, '<br>');
+                
+            if (formattedHtml.includes("<li>")) {
+                formattedHtml = `<ul>${formattedHtml}</ul>`;
+            }
+            reqCriticText.innerHTML = formattedHtml || "No audit feedback provided.";
+        } else {
+            reqCriticFeedback.style.display = "none";
+        }
+    }
 }
 
 function updateWizardProgressBar(activeStep) {
@@ -369,12 +554,29 @@ function renderClarifyQuestions() {
     clarifyQuestionsContainer.innerHTML = "";
     const questions = stateData.clarification_questions || [];
     
+    const reasonCard = document.getElementById("clarify-reason-card");
+    const reasonText = document.getElementById("clarify-reason-text");
+    if (reasonCard && reasonText) {
+        if (stateData.vague_reason) {
+            reasonCard.style.display = "block";
+            reasonText.textContent = stateData.vague_reason;
+        } else {
+            reasonCard.style.display = "none";
+        }
+    }
+    
+    // Retrieve previous answers if they exist to prevent user from having to re-type
+    const logs = stateData.clarification_logs || [];
+    const lastLog = logs[logs.length - 1] || null;
+    const lastResponses = lastLog ? (lastLog.user_responses || []) : [];
+    
     questions.forEach((q, index) => {
         const field = document.createElement("div");
         field.className = "clarify-field";
+        const val = lastResponses[index] || "";
         field.innerHTML = `
             <label>${q}</label>
-            <input type="text" required placeholder="Type your answer here..." id="clarify-ans-${index}">
+            <input type="text" required placeholder="Type your answer here..." id="clarify-ans-${index}" value="${val.replace(/"/g, '&quot;')}">
         `;
         clarifyQuestionsContainer.appendChild(field);
     });
@@ -398,8 +600,8 @@ function renderRequirementsTables() {
                 <td>${req.desc || req.requirement}</td>
                 <td><span class="req-badge ${req.priority.toLowerCase()}">${req.priority}</span></td>
                 <td class="req-actions">
-                    <button class="btn-icon edit" onclick="openEditModal('func', '${req.id}')">✏️</button>
-                    <button class="btn-icon delete" onclick="deleteRequirement('func', '${req.id}')">🗑️</button>
+                    <button class="btn-icon edit" style="font-size: 11px; text-decoration: underline; color: var(--color-accent);" onclick="openEditModal('func', '${req.id}')">Edit</button>
+                    <button class="btn-icon delete" style="font-size: 11px; text-decoration: underline; color: var(--color-danger);" onclick="deleteRequirement('func', '${req.id}')">Delete</button>
                 </td>
             `;
             tableFuncBody.appendChild(tr);
@@ -416,8 +618,8 @@ function renderRequirementsTables() {
                 <td>${req.desc || req.requirement}</td>
                 <td><span class="req-badge ${req.priority.toLowerCase()}">${req.priority}</span></td>
                 <td class="req-actions">
-                    <button class="btn-icon edit" onclick="openEditModal('non-func', '${req.id}')">✏️</button>
-                    <button class="btn-icon delete" onclick="deleteRequirement('non-func', '${req.id}')">🗑️</button>
+                    <button class="btn-icon edit" style="font-size: 11px; text-decoration: underline; color: var(--color-accent);" onclick="openEditModal('non-func', '${req.id}')">Edit</button>
+                    <button class="btn-icon delete" style="font-size: 11px; text-decoration: underline; color: var(--color-danger);" onclick="deleteRequirement('non-func', '${req.id}')">Delete</button>
                 </td>
             `;
             tableNonFuncBody.appendChild(tr);
@@ -495,10 +697,10 @@ function renderEstimationControls() {
             card.innerHTML = `
                 <div class="risk-card-header">
                     <span class="risk-card-title">${riskName}</span>
-                    <button class="btn-icon delete" onclick="deleteRisk(${idx})">🗑️</button>
+                    <button class="btn-icon delete" style="font-size: 11px; text-decoration: underline; color: var(--color-danger);" onclick="deleteRisk(${idx})">Delete</button>
                 </div>
                 <div class="risk-card-mitigation" style="cursor: pointer;" onclick="openEditModal('risk', ${idx})">
-                    Mitigation: ${mitigation} ✏️
+                    Mitigation: ${mitigation} <span style="font-size: 10px; text-decoration: underline; color: var(--color-accent); margin-left: 6px;">(Edit)</span>
                 </div>
             `;
             risksContainer.appendChild(card);
@@ -524,7 +726,7 @@ function renderSprintBacklog() {
                     <div class="task-card-desc">${task.description}</div>
                     <div class="task-card-footer">
                         <span>Estimate: <strong class="color-accent">${task.estimated_hours} hrs</strong></span>
-                        <span class="task-card-assignee">👤 ${task.assigned_developer}</span>
+                        <span class="task-card-assignee">Developer: ${task.assigned_developer}</span>
                     </div>
                 </div>
             `;
@@ -694,6 +896,7 @@ function resetWorkspace() {
     statusBadge.textContent = "Idle";
     statusBadge.className = "badge idle";
     
+    btnCancelAnalysis.style.display = "none";
     updateWizardProgressBar(1);
     document.querySelectorAll(".screen-view").forEach(s => s.classList.remove("active"));
     screenPrompt.classList.add("active");
@@ -704,6 +907,15 @@ function resetWorkspace() {
     const consoleLogsContainer = document.getElementById("console-logs");
     if (consoleLogsContainer) {
         consoleLogsContainer.innerHTML = `<div class="console-log-line system">Console initialized. Awaiting workflow launch...</div>`;
+    }
+
+    const chatMessages = document.getElementById("chat-messages");
+    if (chatMessages) {
+        chatMessages.innerHTML = `
+            <div class="chat-message agent">
+                <strong>Agent Consultant:</strong> Hello! Ask me any questions about the Django-Oscar project, files, requirements, or sprint policies. I am fully aware of the workspace structures.
+            </div>
+        `;
     }
 }
 
@@ -718,6 +930,10 @@ function renderConsoleLogs(logs) {
     
     consoleLogsContainer.innerHTML = "";
     logs.forEach(log => {
+        // Skip formatting raw chat logs in the system logs pane to keep them clean
+        if (log.startsWith("User Question: ") || log.startsWith("Agent Consultant: ")) {
+            return;
+        }
         const line = document.createElement("div");
         line.className = "console-log-line agent";
         line.textContent = log;
@@ -726,4 +942,123 @@ function renderConsoleLogs(logs) {
     
     // Auto scroll to bottom
     consoleLogsContainer.scrollTop = consoleLogsContainer.scrollHeight;
+}
+
+function renderChatMessages(logs) {
+    const chatMessages = document.getElementById("chat-messages");
+    if (!chatMessages) return;
+
+    // Reset to initial welcome greeting
+    chatMessages.innerHTML = `
+        <div class="chat-message agent">
+            <strong>Agent Consultant:</strong> Hello! Ask me any questions about the Django-Oscar project, files, requirements, or sprint policies. I am fully aware of the workspace structures.
+        </div>
+    `;
+
+    logs.forEach(log => {
+        if (log.startsWith("User Question: ")) {
+            const text = log.substring("User Question: ".length);
+            const userDiv = document.createElement("div");
+            userDiv.className = "chat-message user";
+            userDiv.innerHTML = `<strong>You:</strong> ${text}`;
+            chatMessages.appendChild(userDiv);
+        } else if (log.startsWith("Agent Consultant: ")) {
+            const text = log.substring("Agent Consultant: ".length);
+            const agentDiv = document.createElement("div");
+            agentDiv.className = "chat-message agent";
+            
+            // Format markdown text to simple HTML bold/italics/newlines
+            let formatted = text
+                .replace(/\n/g, '<br>')
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>');
+            agentDiv.innerHTML = `<strong>Agent Consultant:</strong> ${formatted}`;
+            chatMessages.appendChild(agentDiv);
+        }
+    });
+
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+async function sendChatMessage() {
+    const chatInput = document.getElementById("chat-input");
+    const chatMessages = document.getElementById("chat-messages");
+    const btnSendChat = document.getElementById("btn-send-chat");
+    if (!chatInput || !chatMessages || !btnSendChat) return;
+
+    const messageText = chatInput.value.trim();
+    if (!messageText) return;
+
+    if (!activeTaskId) {
+        alert("Please select or launch an active analysis session first to chat with the agent.");
+        return;
+    }
+
+    // Append user message immediately to UI
+    const userDiv = document.createElement("div");
+    userDiv.className = "chat-message user";
+    userDiv.innerHTML = `<strong>You:</strong> ${messageText}`;
+    chatMessages.appendChild(userDiv);
+    chatInput.value = "";
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    // Add loading thinking indicator
+    const loadingDiv = document.createElement("div");
+    loadingDiv.className = "chat-message agent loading-msg";
+    loadingDiv.innerHTML = `<strong>Agent Consultant:</strong> Thinking...`;
+    chatMessages.appendChild(loadingDiv);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    // Disable input controls during query
+    chatInput.disabled = true;
+    btnSendChat.disabled = true;
+
+    try {
+        const res = await fetch(`/analyze/${activeTaskId}/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: messageText })
+        });
+        
+        if (!res.ok) {
+            throw new Error(`Server returned status ${res.status}`);
+        }
+        
+        const data = await res.json();
+        
+        // Remove loading state
+        loadingDiv.remove();
+
+        const agentDiv = document.createElement("div");
+        agentDiv.className = "chat-message agent";
+        
+        let formatted = data.reply
+            .replace(/\n/g, '<br>')
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>');
+            
+        agentDiv.innerHTML = `<strong>Agent Consultant:</strong> ${formatted}`;
+        chatMessages.appendChild(agentDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        
+        // Re-enable controls
+        chatInput.disabled = false;
+        btnSendChat.disabled = false;
+        chatInput.focus();
+        
+        // Sync full status logs after chat updates
+        pollStatusOnce();
+    } catch (e) {
+        loadingDiv.remove();
+        
+        const errorDiv = document.createElement("div");
+        errorDiv.className = "chat-message agent";
+        errorDiv.style.color = "var(--color-danger)";
+        errorDiv.innerHTML = `<strong>Agent Consultant:</strong> Failed to fetch reply: ${e.message}`;
+        chatMessages.appendChild(errorDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        
+        chatInput.disabled = false;
+        btnSendChat.disabled = false;
+    }
 }

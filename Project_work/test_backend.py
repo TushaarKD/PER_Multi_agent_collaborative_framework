@@ -50,12 +50,23 @@ def run_integration_test():
 
     # 3. Submit responses to clarification questions
     print("\n--- STEP 3: Submitting Clarification Responses ---")
+    questions = res_data['state_data']['clarification_questions']
+    responses = []
+    base_answers = [
+        "We want to integrate Stripe card payments only.",
+        "Yes, users should be allowed to run guest checkouts.",
+        "Checkout must support USD currencies only.",
+        "Standard order confirmation is fine.",
+        "No additional requirements."
+    ]
+    for i in range(len(questions)):
+        if i < len(base_answers):
+            responses.append(base_answers[i])
+        else:
+            responses.append("No additional request.")
+            
     clarify_payload = {
-        "responses": [
-            "We want to integrate Stripe card payments only.",
-            "Yes, users should be allowed to run guest checkouts.",
-            "Checkout must support USD currencies only."
-        ]
+        "responses": responses
     }
     response = client.post(f"/analyze/{task_id}/clarify", json=clarify_payload)
     if response.status_code != 200:
@@ -111,6 +122,42 @@ def run_integration_test():
     status = res_data["status"]
     print(f"Resumed Status: {status}")
     
+    # Correction loop runner - handles multiple consecutive critic self-correction rounds
+    max_loops = 5
+    for loop_idx in range(max_loops):
+        if status == "COMPLETED" or status == "CORRECTION_LOOP":
+            break
+            
+        if status == "AWAITING_REQ_APPROVAL":
+            critic_feedback = res_data["state_data"].get("critic_feedback", "")
+            print(f"\n[Correction Loop Round {loop_idx + 1}] Quality Critic Feedback: {critic_feedback}")
+            
+            # Approve requirements
+            print(f"--- Approving Requirements (Round {loop_idx + 1}) ---")
+            req_payload = {
+                "requirements": res_data["state_data"]["requirements"]
+            }
+            response = client.post(f"/analyze/{task_id}/approve-req", json=req_payload)
+            if response.status_code != 200:
+                print(f"Error approving requirements: {response.text}")
+                return False
+            res_data = response.json()
+            
+            # Approve estimates again
+            print(f"--- Approving Estimates (Round {loop_idx + 1}) ---")
+            est_payload = {
+                "estimation": res_data["state_data"]["estimation"]
+            }
+            response = client.post(f"/analyze/{task_id}/approve-est", json=est_payload)
+            if response.status_code != 200:
+                print(f"Error approving estimates: {response.text}")
+                return False
+            res_data = response.json()
+            status = res_data["status"]
+            print(f"Resumed Status: {status}")
+        else:
+            break
+
     if status == "COMPLETED":
         print("SUCCESS: Pipeline completed successfully!")
         print("\n--- STEP 6: Sprint Backlog Allocated Task Board ---")

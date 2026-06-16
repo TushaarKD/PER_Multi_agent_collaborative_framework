@@ -42,8 +42,8 @@ graph TD
 
 ### A. Requirements Analyzer Agent (Interactive Elicitation)
 * **Goal:** Extract clean functional & non-functional requirements.
-* **Smart Logic:** If the client's prompt is too brief (e.g., less than 20 words or missing context like database type or authentication requirements), this agent transitions the graph to `Clarification Node`. It formulates **3 targeted, multi-choice/short-answer questions** (e.g., *"Should subscription billing support recurring monthly intervals?"*).
-* **State Check:** Continues to the next node only when the request is fully fleshed out.
+* **Smart Logic:** If the client's prompt is too brief (e.g., less than 20 words or missing context like database type or authentication requirements) and no previous responses are present, this agent transitions the graph to `Clarification Node` and formulates **3 targeted questions**. If previous clarification responses are present, they are combined with the prompt to bypass the vagueness check.
+* **State Check:** Continues to the next node only when requirements are fully fleshed out and vagueness is resolved.
 
 ### B. Impact Analyzer Agent (Hybrid AST & RAG Search)
 * **Goal:** Map the feature request to physical database tables, API routes, and code classes.
@@ -59,12 +59,8 @@ graph TD
 * **Smart Logic:** It matches task requirements with our simulated developer roster. It analyzes the developer’s skill rating (e.g., `Senior Backend`, `Junior Frontend`) and their remaining capacity (e.g., `8 hours free in Sprint 12`), allocating specific team members directly to the created tasks.
 
 ### E. Quality Critic Agent (Self-Correction Router)
-* **Goal:** Guarantee report consistency.
-* **Smart Logic:** Checks the accumulated state against sanity rules:
-  1. *Do all database modifications from the Impact stage have corresponding DB tasks?*
-  2. *Are the estimated task hours matching the total effort estimate?*
-  3. *Do tasks contain assignment recommendations?*
-  If any validation fails, the Critic dynamically routes back to the relevant node with structured feedback.
+* **Goal:** Guarantee report consistency and policy compliance.
+* **Smart Logic:** Checks the accumulated state against compliance policies (DB-01, SEC-01, RES-01, SEC-02) and sanity rules. If any validation fails, the Critic dynamically routes back to the Requirements Analyzer (PM) Node with detailed structured feedback (`critic_feedback`) explicitly citing the violating task ID (e.g., TSK-01), requirement ID, or file path, which is then incorporated by the PM node to refine requirements and auto-correct downstream tasks.
 
 ---
 
@@ -213,7 +209,7 @@ Run the FastAPI application via Uvicorn:
 .\.venv\Scripts\uvicorn Project_work.main:app --reload
 ```
 The server will start at `http://127.0.0.1:8000`. You can access the interactive Swagger API documentation at:
-👉 **`http://127.0.0.1:8000/docs`**
+**`http://127.0.0.1:8000/docs`**
 
 ---
 

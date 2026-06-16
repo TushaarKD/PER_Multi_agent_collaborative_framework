@@ -130,7 +130,8 @@ class ProjectReportPDF(FPDF):
         for req in reqs.get("functional", []):
             desc = req.get("desc", req.get("requirement", ""))
             priority = req.get("priority", "High")
-            self.multi_cell(0, 6, f"- [{priority}] {desc}", new_x="LMARGIN", new_y="NEXT")
+            req_id = req.get("id", "REQ")
+            self.multi_cell(0, 6, f"- {req_id} [{priority}]: {desc}", new_x="LMARGIN", new_y="NEXT")
         self.ln(4)
         
         self.set_font("Helvetica", "B", 11)
@@ -142,7 +143,8 @@ class ProjectReportPDF(FPDF):
         for req in reqs.get("non_functional", []):
             desc = req.get("desc", req.get("requirement", ""))
             priority = req.get("priority", "Medium")
-            self.multi_cell(0, 6, f"- [{priority}] {desc}", new_x="LMARGIN", new_y="NEXT")
+            req_id = req.get("id", "REQ-NF")
+            self.multi_cell(0, 6, f"- {req_id} [{priority}]: {desc}", new_x="LMARGIN", new_y="NEXT")
         self.ln(8)
 
         # --- PAGE 3: CODE & DATABASE IMPACT MATRIX ---
@@ -262,43 +264,66 @@ class ProjectReportPDF(FPDF):
         backlog = state.get("sprint_backlog", [])
         
         for task in backlog:
-            # Outer styled box (Card styling)
-            self.set_fill_color(250, 252, 254)
-            self.set_draw_color(31, 58, 86) # Navy blue border
-            self.set_line_width(0.6)
+            self.set_draw_color(31, 58, 86) # Navy border
+            self.set_line_width(0.5)
             
-            card_x = self.x
-            card_y = self.y
-            
-            # Draw header background
-            self.set_fill_color(235, 243, 249)
-            self.rect(card_x, card_y, 190, 8, "DF")
-            
+            # 1. Header (Title block)
+            self.set_fill_color(235, 243, 249) # Light blue header
             self.set_font("Helvetica", "B", 10)
             self.set_text_color(31, 58, 86)
             title = f"[{task.get('task_id', 'TASK')}] {task.get('title', 'Untitled Task')}"
-            self.cell(0, 8, title, new_x="LMARGIN", new_y="NEXT")
+            self.cell(0, 8, title, border="TLR", fill=True, new_x="LMARGIN", new_y="NEXT")
             
-            # Draw lower body box
-            self.set_fill_color(255, 255, 255)
-            self.rect(card_x, card_y + 8, 190, 16, "D")
-            
-            self.set_y(card_y + 9)
+            # 2. Body (Description block)
             self.set_font("Helvetica", "", 9)
             self.set_text_color(70, 80, 95)
-            self.set_x(card_x + 4)
-            self.cell(0, 5, f"Description: {task.get('description', '')}", new_x="LMARGIN", new_y="NEXT")
+            self.set_fill_color(255, 255, 255)
             
-            self.set_x(card_x + 4)
+            desc = task.get("description", "")
+            skill = task.get("skill_required", "N/A")
+            desc_text = f"Description: {desc}\nRequired Skill: {skill}"
+            self.multi_cell(0, 5, desc_text, border="LR", fill=True)
+            
+            # 3. Footer (Hours and Assignee block)
             self.set_font("Helvetica", "B", 9)
             self.set_text_color(31, 58, 86)
-            self.cell(40, 5, f"Hours: {task.get('estimated_hours', 'N/A')} hrs")
+            footer_text = f"Hours: {task.get('estimated_hours', 'N/A')} hrs  |  Assignee: {task.get('assigned_developer', 'Unassigned')}"
+            self.cell(0, 8, footer_text, border="BLR", fill=True, new_x="LMARGIN", new_y="NEXT")
             
-            self.set_font("Helvetica", "", 9)
-            self.set_text_color(70, 80, 95)
-            self.cell(0, 5, f"Assignee: {task.get('assigned_developer', 'Unassigned')}", new_x="LMARGIN", new_y="NEXT")
+            self.ln(5)
             
-            self.ln(6)
+        # --- SECTION: COMPLIANCE AUDIT ---
+        if state.get("critic_feedback"):
+            self.add_page()
+            self.chapter_title("5. Compliance & Policy Governance Audit")
+            self.ln(2)
+            
+            # Format and write compliance audit results
+            self.set_font("Helvetica", "", 10)
+            self.set_text_color(50, 50, 50)
+            
+            feedback_text = state.get("critic_feedback", "")
+            # Split by lines and render nicely
+            for line in feedback_text.split("\n"):
+                line_str = line.strip()
+                if not line_str:
+                    continue
+                if line_str.startswith("###"):
+                    self.set_font("Helvetica", "B", 11)
+                    self.set_text_color(31, 58, 86)
+                    self.cell(0, 8, line_str.replace("###", "").strip(), new_x="LMARGIN", new_y="NEXT")
+                    self.ln(2)
+                elif line_str.startswith("-"):
+                    self.set_font("Helvetica", "", 9)
+                    self.set_text_color(60, 60, 60)
+                    text = line_str[1:].strip()
+                    # If it has [PASS] or [FAIL] we can highlight
+                    if "PASS" in text or "✓" in text:
+                        self.set_text_color(16, 124, 65) # green
+                    elif "FAIL" in text or "✗" in text:
+                        self.set_text_color(180, 0, 0) # red
+                    self.multi_cell(0, 6, f"- {text}", new_x="LMARGIN", new_y="NEXT")
+            self.ln(10)
             
         # Write PDF to file
         self.output(filepath)

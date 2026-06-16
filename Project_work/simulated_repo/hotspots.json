@@ -1,0 +1,122 @@
+[
+  {
+    "file": "src/oscar/apps/catalogue/abstract_models.py",
+    "changes_count": 108
+  },
+  {
+    "file": "src/oscar/apps/offer/abstract_models.py",
+    "changes_count": 78
+  },
+  {
+    "file": "src/oscar/__init__.py",
+    "changes_count": 68
+  },
+  {
+    "file": "src/oscar/apps/basket/abstract_models.py",
+    "changes_count": 62
+  },
+  {
+    "file": "src/oscar/apps/order/abstract_models.py",
+    "changes_count": 55
+  },
+  {
+    "file": "src/oscar/apps/basket/views.py",
+    "changes_count": 43
+  },
+  {
+    "file": "src/oscar/apps/dashboard/catalogue/forms.py",
+    "changes_count": 41
+  },
+  {
+    "file": "src/oscar/apps/dashboard/catalogue/views.py",
+    "changes_count": 40
+  },
+  {
+    "file": "src/oscar/apps/customer/abstract_models.py",
+    "changes_count": 34
+  },
+  {
+    "file": "src/oscar/apps/customer/forms.py",
+    "changes_count": 32
+  },
+  {
+    "file": "src/oscar/defaults.py",
+    "changes_count": 32
+  },
+  {
+    "file": "src/oscar/core/compat.py",
+    "changes_count": 31
+  },
+  {
+    "file": "src/oscar/apps/checkout/views.py",
+    "changes_count": 30
+  },
+  {
+    "file": "src/oscar/apps/address/abstract_models.py",
+    "changes_count": 29
+  },
+  {
+    "file": "src/oscar/apps/customer/views.py",
+    "changes_count": 29
+  },
+  {
+    "file": "src/oscar/forms/widgets.py",
+    "changes_count": 28
+  },
+  {
+    "file": "src/oscar/apps/checkout/mixins.py",
+    "changes_count": 26
+  },
+  {
+    "file": "src/oscar/apps/dashboard/offers/views.py",
+    "changes_count": 26
+  },
+  {
+    "file": "src/oscar/apps/dashboard/orders/views.py",
+    "changes_count": 25
+  },
+  {
+    "file": "src/oscar/core/utils.py",
+    "changes_count": 24
+  },
+  {
+    "file": "src/oscar/apps/catalogue/views.py",
+    "changes_count": 24
+  },
+  {
+    "file": "src/oscar/apps/order/utils.py",
+    "changes_count": 23
+  },
+  {
+    "file": "src/oscar/apps/basket/forms.py",
+    "changes_count": 22
+  },
+  {
+    "file": "src/oscar/apps/partner/abstract_models.py",
+    "changes_count": 22
+  },
+  {
+    "file": "src/oscar/apps/dashboard/vouchers/views.py",
+    "changes_count": 22
+  },
+  {
+    "file": "src/oscar/apps/catalogue/product_attributes.py",
+    "changes_count": 21
+  },
+  {
+    "file": "src/oscar/apps/voucher/abstract_models.py",
+    "changes_count": 21
+  },
+  {
+    "file": "src/oscar/apps/catalogue/reviews/abstract_models.py",
+    "changes_count": 20
+  },
+  {
+    "file": "src/oscar/apps/offer/benefits.py",
+    "changes_count": 20
+  },
+  {
+    "file": "src/oscar/apps/basket/utils.py",
+    "changes_count": 20
+  }
+]

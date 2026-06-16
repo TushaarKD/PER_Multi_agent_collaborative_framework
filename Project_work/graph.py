@@ -23,6 +23,7 @@ class AgentState(TypedDict):
     task_id: str
     client_request: str
     is_vague: bool
+    vague_reason: str
     clarification_questions: List[str]
     clarification_logs: List[Dict[str, Any]] # Stores dynamic lists of Q/A history
     requirements: Dict[str, Any]

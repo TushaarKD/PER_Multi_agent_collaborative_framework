@@ -39,7 +39,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 # Import LangGraph and PDF Compiler components
 from graph import compiled_graph
 from report_builder import ProjectReportPDF
-from db_manager import save_session, get_session, list_sessions
+from db_manager import save_session, get_session, list_sessions, delete_session
+from agents import chat_agent_query
 
 app = FastAPI(
     title="Multi-Agent Enterprise Software Analysis API",
@@ -66,6 +67,9 @@ class ApproveReqRequest(BaseModel):
 
 class ApproveEstRequest(BaseModel):
     estimation: Dict[str, Any]
+
+class ChatRequest(BaseModel):
+    message: str
 
 # ----------------------------------------------------
 # 2. REST Endpoint Mappings
@@ -94,6 +98,14 @@ def retrieve_all_sessions():
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to retrieve sessions: {str(e)}")
 
+@app.delete("/analyze/{task_id}", summary="Deletes an analysis session permanently from the database.")
+def remove_session(task_id: str):
+    try:
+        delete_session(task_id)
+        return {"status": "success", "message": f"Session {task_id} successfully deleted."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
+
 @app.post("/analyze", summary="Starts a new analysis thread from a client request.")
 def start_analysis(payload: AnalyzeRequest):
     task_id = str(uuid.uuid4())
@@ -103,6 +115,7 @@ def start_analysis(payload: AnalyzeRequest):
     initial_state = {
         "task_id": task_id,
         "client_request": payload.client_request,
+        "vague_reason": "",
         "clarification_logs": [],
         "requirements": {"functional": [], "non_functional": []},
         "impact_analysis": {"modified_files": [], "new_files": [], "database_tables": []},
@@ -256,6 +269,32 @@ def download_pdf_report(task_id: str):
         filename=f"planning_report_{task_id}.pdf"
     )
 
+@app.post("/analyze/{task_id}/chat", summary="Converses with the agent about the active session design.")
+def converse_with_agent(task_id: str, payload: ChatRequest):
+    state = get_or_hydrate_state(task_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Task thread not found")
+    
+    try:
+        reply = chat_agent_query(state, payload.message)
+        
+        # Save chat exchange to agent logs for visibility in the console log panel
+        logs = list(state.get("agent_logs", []))
+        logs.append(f"User Question: {payload.message}")
+        logs.append(f"Agent Consultant: {reply}")
+        
+        config = {"configurable": {"thread_id": task_id}}
+        compiled_graph.update_state(config, {"agent_logs": logs})
+        
+        # Get latest state and persist to SQLite
+        current_state = compiled_graph.get_state(config).values
+        res_payload = format_api_response(task_id, current_state)
+        save_session(task_id, current_state.get("client_request", ""), res_payload["status"], current_state)
+        
+        return {"reply": reply}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to process chat: {str(e)}")
+
 # ----------------------------------------------------
 # 3. Helper Functions
 # ----------------------------------------------------
@@ -290,6 +329,7 @@ def format_api_response(task_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
         "next_step": next_step,
         "state_data": {
             "client_request": state.get("client_request"),
+            "vague_reason": state.get("vague_reason", ""),
             "clarification_questions": state.get("clarification_questions", []),
             "clarification_logs": state.get("clarification_logs", []),
             "requirements": state.get("requirements"),

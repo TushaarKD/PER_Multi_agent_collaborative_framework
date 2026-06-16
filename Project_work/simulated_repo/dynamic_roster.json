@@ -1,0 +1,62 @@
+[
+  {
+    "name": "David Winterbottom",
+    "role": "Principal Architect",
+    "skills": [
+      "Frontend",
+      "Database",
+      "Backend",
+      "Testing"
+    ],
+    "experience_years": 10,
+    "available_sprint_hours": 40
+  },
+  {
+    "name": "Maik Hoepfel",
+    "role": "Senior Backend Dev",
+    "skills": [
+      "Frontend",
+      "Testing",
+      "Database",
+      "Backend"
+    ],
+    "experience_years": 9,
+    "available_sprint_hours": 32
+  },
+  {
+    "name": "Samir Shah",
+    "role": "Full-Stack Dev",
+    "skills": [
+      "Frontend",
+      "Database",
+      "Backend",
+      "Testing"
+    ],
+    "experience_years": 7,
+    "available_sprint_hours": 40
+  },
+  {
+    "name": "Michael van Tellingen",
+    "role": "Database Lead",
+    "skills": [
+      "Frontend",
+      "Testing",
+      "Database",
+      "Backend"
+    ],
+    "experience_years": 5,
+    "available_sprint_hours": 32
+  },
+  {
+    "name": "Alexander Gaevsky",
+    "role": "QA Automation Engineer",
+    "skills": [
+      "Frontend",
+      "Database",
+      "Backend",
+      "Testing"
+    ],
+    "experience_years": 4,
+    "available_sprint_hours": 40
+  }
+]
