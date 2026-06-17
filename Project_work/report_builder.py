@@ -7,14 +7,15 @@ class ProjectReportPDF(FPDF):
     def header(self):
         # Custom header logic for report pages (except cover)
         if self.page_no() > 1:
+            self.set_y(8)
             self.set_font("Helvetica", "I", 8)
             self.set_text_color(70, 80, 95)
-            self.cell(0, 10, "Multi-Agent Enterprise Software Analysis Report", align="R", new_x="LMARGIN", new_y="NEXT")
+            self.cell(0, 4, "Multi-Agent Enterprise Software Analysis Report", align="R", new_x="LMARGIN", new_y="NEXT")
             # Drawing a thin aesthetic navy line
             self.set_draw_color(31, 58, 86)
             self.set_line_width(0.4)
             self.line(10, 15, 200, 15)
-            self.ln(5)
+            self.set_y(20)
 
     def footer(self):
         # Page numbers footer
@@ -187,8 +188,12 @@ class ProjectReportPDF(FPDF):
         self.cell(0, 8, "Required Database Schema Modifications:", new_x="LMARGIN", new_y="NEXT")
         self.set_font("Helvetica", "", 10)
         self.set_text_color(50, 50, 50)
-        for table in impact.get("database_tables", []):
-            self.multi_cell(0, 6, f"- Table: `{table}` (add structural fields/relational constraints)", new_x="LMARGIN", new_y="NEXT")
+        db_tables = impact.get("database_tables", [])
+        if db_tables:
+            for table in db_tables:
+                self.multi_cell(0, 6, f"- Table: `{table}` (add structural fields/relational constraints)", new_x="LMARGIN", new_y="NEXT")
+        else:
+            self.cell(0, 6, "None required for this request.", new_x="LMARGIN", new_y="NEXT")
         self.ln(8)
 
         # --- PAGE 4: EFFORT & RISKS ---
@@ -272,7 +277,7 @@ class ProjectReportPDF(FPDF):
             self.set_font("Helvetica", "B", 10)
             self.set_text_color(31, 58, 86)
             title = f"[{task.get('task_id', 'TASK')}] {task.get('title', 'Untitled Task')}"
-            self.cell(0, 8, title, border="TLR", fill=True, new_x="LMARGIN", new_y="NEXT")
+            self.multi_cell(0, 6, title, border="TLR", fill=True, new_x="LMARGIN", new_y="NEXT")
             
             # 2. Body (Description block)
             self.set_font("Helvetica", "", 9)
@@ -282,7 +287,7 @@ class ProjectReportPDF(FPDF):
             desc = task.get("description", "")
             skill = task.get("skill_required", "N/A")
             desc_text = f"Description: {desc}\nRequired Skill: {skill}"
-            self.multi_cell(0, 5, desc_text, border="LR", fill=True)
+            self.multi_cell(0, 5, desc_text, border="LR", fill=True, new_x="LMARGIN", new_y="NEXT")
             
             # 3. Footer (Hours and Assignee block)
             self.set_font("Helvetica", "B", 9)
@@ -295,7 +300,7 @@ class ProjectReportPDF(FPDF):
         # --- SECTION: COMPLIANCE AUDIT ---
         if state.get("critic_feedback"):
             self.add_page()
-            self.chapter_title("5. Compliance & Policy Governance Audit")
+            self.chapter_title("6. Compliance & Policy Governance Audit")
             self.ln(2)
             
             # Format and write compliance audit results

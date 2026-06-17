@@ -96,6 +96,7 @@ def retrieve_all_sessions():
     try:
         return list_sessions()
     except Exception as e:
+        app_logger.exception("Failed to retrieve sessions from SQLite")
         raise HTTPException(status_code=500, detail=f"Failed to retrieve sessions: {str(e)}")
 
 @app.delete("/analyze/{task_id}", summary="Deletes an analysis session permanently from the database.")
@@ -104,6 +105,7 @@ def remove_session(task_id: str):
         delete_session(task_id)
         return {"status": "success", "message": f"Session {task_id} successfully deleted."}
     except Exception as e:
+        app_logger.exception(f"Failed to delete session {task_id} from SQLite")
         raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
 
 @app.post("/analyze", summary="Starts a new analysis thread from a client request.")
@@ -129,7 +131,7 @@ def start_analysis(payload: AnalyzeRequest):
     
     try:
         # Run graph until the first breakpoint (or END if vague)
-        print(f"Starting execution for Thread {task_id}")
+        app_logger.info(f"Starting execution for Thread {task_id}")
         compiled_graph.invoke(initial_state, config)
         
         # Fetch current state from memory saver
@@ -142,6 +144,7 @@ def start_analysis(payload: AnalyzeRequest):
         return res_payload
         
     except Exception as e:
+        app_logger.exception(f"Graph execution failed for task {task_id}")
         raise HTTPException(status_code=500, detail=f"Graph execution failed: {str(e)}")
 
 
@@ -175,7 +178,7 @@ def submit_clarification(task_id: str, payload: ClarifyRequest):
     
     try:
         # Resume graph execution
-        print(f"Resuming Thread {task_id} with clarification logs")
+        app_logger.info(f"Resuming Thread {task_id} with clarification logs")
         compiled_graph.invoke(None, config)
         
         current_state = compiled_graph.get_state(config).values
@@ -185,6 +188,7 @@ def submit_clarification(task_id: str, payload: ClarifyRequest):
         return res_payload
         
     except Exception as e:
+        app_logger.exception(f"Graph resume failed during submit_clarification for task {task_id}")
         raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
 
 
@@ -201,7 +205,7 @@ def approve_requirements(task_id: str, payload: ApproveReqRequest):
     
     try:
         # Resume graph to process impact and estimation nodes, stopping at Breakpoint 2
-        print(f"Resuming Thread {task_id} after Requirements approval")
+        app_logger.info(f"Resuming Thread {task_id} after Requirements approval")
         compiled_graph.invoke(None, config)
         
         current_state = compiled_graph.get_state(config).values
@@ -211,9 +215,8 @@ def approve_requirements(task_id: str, payload: ApproveReqRequest):
         return res_payload
         
     except Exception as e:
+        app_logger.exception(f"Graph resume failed during approve_requirements for task {task_id}")
         raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
-
-
 @app.post("/analyze/{task_id}/approve-est", summary="Approves/edits estimates, resumes task breakdown and compilation.")
 def approve_estimates(task_id: str, payload: ApproveEstRequest):
     config = {"configurable": {"thread_id": task_id}}
@@ -227,7 +230,7 @@ def approve_estimates(task_id: str, payload: ApproveEstRequest):
     
     try:
         # Resume graph to run task breakdown and quality critic validation
-        print(f"Resuming Thread {task_id} after Estimates approval")
+        app_logger.info(f"Resuming Thread {task_id} after Estimates approval")
         compiled_graph.invoke(None, config)
         
         current_state = compiled_graph.get_state(config).values
@@ -235,9 +238,16 @@ def approve_estimates(task_id: str, payload: ApproveEstRequest):
         # If execution completes successfully, generate the final PDF report
         if current_state.get("critic_passed"):
             pdf_path = os.path.join(REPORTS_DIR, f"{task_id}.pdf")
-            print(f"Compiling PDF report for Thread {task_id}")
-            compiler = ProjectReportPDF()
-            compiler.create_report(current_state, pdf_path)
+            app_logger.info(f"Compiling PDF report for Thread {task_id} at {pdf_path}")
+            try:
+                compiler = ProjectReportPDF()
+                compiler.create_report(current_state, pdf_path)
+                app_logger.info(f"PDF report successfully compiled for Thread {task_id}")
+            except Exception as pdf_err:
+                app_logger.exception(f"Failed to compile PDF report for Thread {task_id}")
+                raise pdf_err
+        else:
+            app_logger.warning(f"Critic did not pass for Thread {task_id}. critic_passed={current_state.get('critic_passed')}")
             
         res_payload = format_api_response(task_id, current_state)
         # Update session state in SQLite
@@ -245,6 +255,7 @@ def approve_estimates(task_id: str, payload: ApproveEstRequest):
         return res_payload
         
     except Exception as e:
+        app_logger.exception(f"Graph resume failed during approve_estimates for task {task_id}")
         raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
 
 
@@ -261,8 +272,10 @@ def get_task_status(task_id: str):
 def download_pdf_report(task_id: str):
     pdf_path = os.path.join(REPORTS_DIR, f"{task_id}.pdf")
     if not os.path.exists(pdf_path):
+        app_logger.error(f"Download failed: PDF report not found for task {task_id} at path {pdf_path}")
         raise HTTPException(status_code=404, detail="PDF report not found or processing not finished yet")
     
+    app_logger.info(f"Successfully serving PDF report download for task {task_id}")
     return FileResponse(
         path=pdf_path,
         media_type="application/pdf",
@@ -276,6 +289,14 @@ def converse_with_agent(task_id: str, payload: ChatRequest):
         raise HTTPException(status_code=404, detail="Task thread not found")
     
     try:
+        # Check if the thread is currently busy executing in LangGraph
+        valid_breakpoints = ["wait_for_clarification", "wait_for_req_approval", "wait_for_est_approval", "complete", "re-route"]
+        if state.get("next_action", "init") not in valid_breakpoints:
+            raise HTTPException(
+                status_code=409,
+                detail="The agent is currently busy analyzing code. Please wait until the current step is finished before sending a chat message."
+            )
+            
         reply = chat_agent_query(state, payload.message)
         
         # Save chat exchange to agent logs for visibility in the console log panel
@@ -292,7 +313,16 @@ def converse_with_agent(task_id: str, payload: ChatRequest):
         save_session(task_id, current_state.get("client_request", ""), res_payload["status"], current_state)
         
         return {"reply": reply}
+    except HTTPException as he:
+        raise he
     except Exception as e:
+        app_logger.exception(f"Error in chat endpoint for task {task_id}")
+        # Gracefully handle database locking or transaction issues
+        if "lock" in str(e).lower() or "busy" in str(e).lower() or "database" in str(e).lower():
+            raise HTTPException(
+                status_code=409,
+                detail="The analysis session database is temporarily locked. Please wait a few seconds and try again."
+            )
         raise HTTPException(status_code=500, detail=f"Failed to process chat: {str(e)}")
 
 # ----------------------------------------------------
@@ -353,7 +383,12 @@ def serve_dashboard_root():
     index_path = os.path.join(STATIC_DIR, "index.html")
     if not os.path.exists(index_path):
         raise HTTPException(status_code=404, detail="Dashboard index.html not found. Check static resources.")
-    return FileResponse(index_path)
+    headers = {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0"
+    }
+    return FileResponse(index_path, headers=headers)
 
 @app.get("/static/{file_name}", summary="Serves static resources (styles, javascript).")
 def serve_static_file(file_name: str):
@@ -370,5 +405,10 @@ def serve_static_file(file_name: str):
     elif file_name.endswith(".svg"):
         media_type = "image/svg+xml"
         
-    return FileResponse(file_path, media_type=media_type)
+    headers = {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0"
+    }
+    return FileResponse(file_path, media_type=media_type, headers=headers)
 

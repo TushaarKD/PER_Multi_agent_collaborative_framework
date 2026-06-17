@@ -927,7 +927,7 @@ body {
 }
 
 #live-console.minimized {
-    height: 38px;
+    height: 38px !important;
 }
 
 .console-header {
@@ -1153,6 +1153,42 @@ body {
     color: #ffffff;
     align-self: flex-end;
     border-right: 3px solid #60a5fa;
+}
+
+/* Console Resizer Styling */
+#console-resize-handle {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 8px;
+    cursor: ns-resize;
+    background: transparent;
+    z-index: 100;
+    transition: background 0.2s;
+}
+
+#console-resize-handle:hover {
+    background: rgba(37, 99, 235, 0.4);
+}
+
+#live-console.resizing {
+    transition: none !important;
+}
+
+/* Chat Input Textarea Styling adjustments */
+#chat-input {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+#chat-input::-webkit-scrollbar {
+    width: 4px;
+}
+
+#chat-input::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 2px;
 }
 
 

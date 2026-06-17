@@ -61,6 +61,7 @@ const btnModalSave = document.getElementById("btn-modal-save");
 document.addEventListener("DOMContentLoaded", () => {
     loadSessionHistory();
     setupEventListeners();
+    initConsoleResizer();
 });
 
 // Setup Click Listeners
@@ -209,7 +210,8 @@ ReadTimeoutError: HTTPSConnectionPool(host='api.stripe.com', port=443): Read tim
         });
         chatInput.addEventListener("keydown", (e) => {
             e.stopPropagation();
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
                 sendChatMessage();
             }
         });
@@ -659,14 +661,14 @@ function renderEstimationControls() {
             impactFiles.innerHTML += `
                 <div class="impact-badge modified">
                     <span>simulated_repo/${f}</span>
-                    <span class="tag-modified">MODIFIED</span>
+                    <span class="tag-modified">NEEDS MODIFICATION</span>
                 </div>`;
         });
         created.forEach(f => {
             impactFiles.innerHTML += `
                 <div class="impact-badge new">
                     <span>simulated_repo/${f}</span>
-                    <span class="tag-new">NEW</span>
+                    <span class="tag-new">NEEDS CREATION</span>
                 </div>`;
         });
     }
@@ -1061,4 +1063,53 @@ async function sendChatMessage() {
         chatInput.disabled = false;
         btnSendChat.disabled = false;
     }
+}
+
+// Console resize controller
+function initConsoleResizer() {
+    const consoleEl = document.getElementById("live-console");
+    const handle = document.getElementById("console-resize-handle");
+    if (!consoleEl || !handle) return;
+
+    let startY = 0;
+    let startHeight = 0;
+
+    function onMouseDown(e) {
+        e.preventDefault();
+        startY = e.clientY;
+        startHeight = consoleEl.offsetHeight;
+        
+        consoleEl.classList.add("resizing");
+        
+        document.addEventListener("mousemove", onMouseMove);
+        document.addEventListener("mouseup", onMouseUp);
+    }
+
+    function onMouseMove(e) {
+        const deltaY = startY - e.clientY;
+        const newHeight = startHeight + deltaY;
+        
+        // Safety bounds constraint checks
+        if (newHeight >= 38 && newHeight <= 600) {
+            consoleEl.style.height = `${newHeight}px`;
+            
+            if (newHeight > 45) {
+                consoleEl.classList.remove("minimized");
+                const toggleBtn = document.getElementById("btn-toggle-console");
+                if (toggleBtn) toggleBtn.textContent = "Minimize";
+            } else {
+                consoleEl.classList.add("minimized");
+                const toggleBtn = document.getElementById("btn-toggle-console");
+                if (toggleBtn) toggleBtn.textContent = "Maximize";
+            }
+        }
+    }
+
+    function onMouseUp() {
+        consoleEl.classList.remove("resizing");
+        document.removeEventListener("mousemove", onMouseMove);
+        document.removeEventListener("mouseup", onMouseUp);
+    }
+
+    handle.addEventListener("mousedown", onMouseDown);
 }
