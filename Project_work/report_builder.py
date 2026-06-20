@@ -4,6 +4,27 @@ import os
 from fpdf import FPDF
 
 class ProjectReportPDF(FPDF):
+    def normalize_text(self, text):
+        if not text:
+            return ""
+        if not isinstance(text, str):
+            text = str(text)
+        replacements = {
+            "\u2018": "'", # Left curly single quote
+            "\u2019": "'", # Right curly single quote
+            "\u201c": '"', # Left curly double quote
+            "\u201d": '"', # Right curly double quote
+            "\u2014": "-", # Em dash
+            "\u2013": "-", # En dash
+            "\u2022": "*", # Bullet point
+            "\u2026": "...", # Ellipsis
+        }
+        for orig, rep in replacements.items():
+            text = text.replace(orig, rep)
+        # Safely convert other non-latin1 characters to avoid crashes
+        cleaned = text.encode("latin-1", errors="ignore").decode("latin-1")
+        return super().normalize_text(cleaned)
+
     def header(self):
         # Custom header logic for report pages (except cover)
         if self.page_no() > 1:
