@@ -298,9 +298,17 @@ body {
 }
 
 .wizard-connector {
-    width: 20px;
-    height: 1px;
-    background: var(--border-color);
+    width: 24px;
+    height: 3px;
+    background: #cbd5e1;
+    border-radius: 2px;
+    transition: var(--transition);
+}
+.wizard-connector.active {
+    background: var(--color-accent);
+}
+.wizard-connector.completed {
+    background: var(--color-success);
 }
 
 /* Content Container Screens */
@@ -915,8 +923,8 @@ body {
 
 /* Live Thoughts Console component */
 #live-console {
-    background: #080d16;
-    border-top: 1px solid #1e293b;
+    background: #ffffff;
+    border-top: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
     height: 240px;
@@ -932,12 +940,12 @@ body {
 
 .console-header {
     height: 37px;
-    background: #111827;
+    background: #f8fafc;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 16px;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 1px solid var(--border-color);
     cursor: pointer;
     user-select: none;
 }
@@ -954,7 +962,7 @@ body {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    color: #cbd5e1;
+    color: var(--text-secondary);
 }
 
 .console-pulse {
@@ -986,7 +994,7 @@ body {
 .btn-console-toggle {
     background: transparent;
     border: none;
-    color: #94a3b8;
+    color: var(--text-secondary);
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
@@ -998,8 +1006,8 @@ body {
 }
 
 .btn-console-toggle:hover {
-    background: rgba(255, 255, 255, 0.05);
-    color: #ffffff;
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-primary);
 }
 
 .console-body {
@@ -1011,11 +1019,11 @@ body {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    background: #05080e;
+    background: #ffffff;
 }
 
 .console-log-line {
-    color: #f1f5f9;
+    color: var(--text-primary);
     line-height: 1.4;
     word-break: break-all;
     opacity: 0.95;
@@ -1028,11 +1036,11 @@ body {
 }
 
 .console-log-line.system {
-    color: #94a3b8;
+    color: var(--text-muted);
 }
 
 .console-log-line.agent {
-    color: #ffffff;
+    color: var(--text-primary);
     border-left: 2px solid var(--color-success);
     padding-left: 8px;
 }
@@ -1113,7 +1121,7 @@ body {
     border: none;
     font-family: var(--font-heading);
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-muted);
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.8px;
@@ -1123,12 +1131,12 @@ body {
     border-radius: 4px;
 }
 .btn-console-tab:hover {
-    color: #cbd5e1;
-    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-primary);
+    background: rgba(0, 0, 0, 0.04);
 }
 .btn-console-tab.active {
-    color: #ffffff !important;
-    background: rgba(255, 255, 255, 0.05);
+    color: var(--color-accent) !important;
+    background: rgba(37, 99, 235, 0.08);
 }
 .chat-message {
     padding: 8px 12px;
@@ -1143,9 +1151,10 @@ body {
     to { opacity: 1; transform: translateY(0); }
 }
 .chat-message.agent {
-    background: #111827;
-    color: #e2e8f0;
+    background: #f1f5f9;
+    color: var(--text-primary);
     align-self: flex-start;
+    border: 1px solid var(--border-color);
     border-left: 3px solid var(--color-accent);
 }
 .chat-message.user {
@@ -1189,6 +1198,64 @@ body {
 #chat-input::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.15);
     border-radius: 2px;
+}
+
+/* Read-Only State Hide Rules */
+.screen-view.readonly-mode .req-actions,
+.screen-view.readonly-mode #btn-add-func,
+.screen-view.readonly-mode #btn-add-non-func,
+.screen-view.readonly-mode .action-footer,
+.screen-view.readonly-mode #btn-add-risk,
+.screen-view.readonly-mode .risk-card-header .delete,
+.screen-view.readonly-mode .risk-card-mitigation span,
+.screen-view.readonly-mode .prompt-actions button {
+    display: none !important;
+}
+
+/* Light-Mode Chat Theme & Input Panel Revisions */
+#console-chat {
+    background: #f8fafc !important;
+}
+
+#chat-input {
+    background: #ffffff !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+#chat-input:focus {
+    border-color: var(--color-accent) !important;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15) !important;
+}
+
+.chat-input-bar {
+    border-top: 1px solid var(--border-color) !important;
+}
+
+/* Sidebar History List Flex Alignment & Delete Session Buttons */
+#history-list li {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+}
+
+.btn-delete-session {
+    background: transparent;
+    border: none;
+    font-size: 18px;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 2px 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: var(--transition);
+}
+
+.btn-delete-session:hover {
+    color: var(--color-danger) !important;
+    background: rgba(220, 38, 38, 0.08);
 }
 
 

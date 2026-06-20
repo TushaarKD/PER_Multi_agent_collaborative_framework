@@ -27,8 +27,11 @@ class AgentState(TypedDict):
     clarification_questions: List[str]
     clarification_logs: List[Dict[str, Any]] # Stores dynamic lists of Q/A history
     requirements: Dict[str, Any]
+    user_requirements: Dict[str, Any]
+    original_requirements: Dict[str, Any]
     impact_analysis: Dict[str, Any]
     estimation: Dict[str, Any]
+    user_estimation: Dict[str, Any]
     sprint_backlog: List[Dict[str, Any]]
     critic_passed: bool
     critic_feedback: str

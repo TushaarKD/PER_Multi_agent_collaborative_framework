@@ -186,13 +186,16 @@ def save_session(task_id: str, client_request: str, status: str, state_data: dic
     init_history_db()  # Ensure table exists
     conn = sqlite3.connect(HISTORY_DB_PATH)
     cursor = conn.cursor()
+    from datetime import datetime
+    local_timestamp = datetime.now().astimezone().isoformat()
     cursor.execute("""
-        INSERT INTO sessions (task_id, client_request, status, state_data)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO sessions (task_id, client_request, status, state_data, timestamp)
+        VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(task_id) DO UPDATE SET
             status=excluded.status,
-            state_data=excluded.state_data
-    """, (task_id, client_request, status, json.dumps(state_data)))
+            state_data=excluded.state_data,
+            timestamp=excluded.timestamp
+    """, (task_id, client_request, status, json.dumps(state_data), local_timestamp))
     conn.commit()
     conn.close()
 

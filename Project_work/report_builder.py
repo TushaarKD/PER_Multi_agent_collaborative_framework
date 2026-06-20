@@ -77,7 +77,9 @@ class ProjectReportPDF(FPDF):
         self.cell(45, 8, "Generated On:")
         self.set_font("Helvetica", "", 10)
         self.set_text_color(50, 50, 50)
-        self.cell(0, 8, "June 2026 (M.Tech Dissertation Evaluation)", new_x="LMARGIN", new_y="NEXT")
+        from datetime import datetime
+        gen_time = datetime.now().astimezone().strftime("%B %d, %Y - %I:%M %p (%Z)")
+        self.cell(0, 8, gen_time, new_x="LMARGIN", new_y="NEXT")
 
         self.set_x(25)
         self.set_font("Helvetica", "B", 10)
@@ -112,10 +114,12 @@ class ProjectReportPDF(FPDF):
             self.cell(0, 8, "Scope Elicitation Logs (Clarification Chat):", new_x="LMARGIN", new_y="NEXT")
             self.set_font("Helvetica", "", 9)
             self.set_text_color(55, 65, 81)
-            for idx, log in enumerate(clarifications):
+            q_counter = 1
+            for log in clarifications:
                 for q, a in zip(log.get("questions", []), log.get("user_responses", [])):
-                    self.multi_cell(0, 5, f"Q: {q}\nA: {a}")
+                    self.multi_cell(0, 5, f"Q{q_counter}: {q}\nA{q_counter}: {a}")
                     self.ln(2)
+                    q_counter += 1
             self.ln(3)
 
         self.chapter_title("2. Extracted Requirements")

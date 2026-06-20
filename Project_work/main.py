@@ -113,15 +113,17 @@ def start_analysis(payload: AnalyzeRequest):
     task_id = str(uuid.uuid4())
     config = {"configurable": {"thread_id": task_id}}
     
-    # Initialize the workflow state
     initial_state = {
         "task_id": task_id,
         "client_request": payload.client_request,
         "vague_reason": "",
         "clarification_logs": [],
         "requirements": {"functional": [], "non_functional": []},
+        "user_requirements": {"functional": [], "non_functional": []},
+        "original_requirements": {"functional": [], "non_functional": []},
         "impact_analysis": {"modified_files": [], "new_files": [], "database_tables": []},
         "estimation": {"optimistic_hours": 0, "expected_hours": 0, "pessimistic_hours": 0, "risk_register": []},
+        "user_estimation": {"optimistic_hours": 0, "expected_hours": 0, "pessimistic_hours": 0, "risk_register": []},
         "sprint_backlog": [],
         "critic_passed": False,
         "critic_feedback": "",
@@ -200,8 +202,14 @@ def approve_requirements(task_id: str, payload: ApproveReqRequest):
     if not state:
         raise HTTPException(status_code=404, detail="Task thread not found")
         
-    # Update the requirements in the state
-    compiled_graph.update_state(config, {"requirements": payload.requirements}, as_node="requirements_node")
+    # Update the requirements in the state (both current requirements and master user requirements)
+    # Also reset validation results to ensure clean checks on the next compilation run
+    compiled_graph.update_state(config, {
+        "requirements": payload.requirements,
+        "user_requirements": payload.requirements,
+        "critic_passed": False,
+        "critic_feedback": ""
+    }, as_node="requirements_node")
     
     try:
         # Resume graph to process impact and estimation nodes, stopping at Breakpoint 2
@@ -225,8 +233,11 @@ def approve_estimates(task_id: str, payload: ApproveEstRequest):
     if not state:
         raise HTTPException(status_code=404, detail="Task thread not found")
         
-    # Update the estimates in the state
-    compiled_graph.update_state(config, {"estimation": payload.estimation}, as_node="estimation_node")
+    # Update the estimates in the state (both current estimation and master user estimation)
+    compiled_graph.update_state(config, {
+        "estimation": payload.estimation,
+        "user_estimation": payload.estimation
+    }, as_node="estimation_node")
     
     try:
         # Resume graph to run task breakdown and quality critic validation
@@ -329,6 +340,35 @@ def converse_with_agent(task_id: str, payload: ChatRequest):
 # 3. Helper Functions
 # ----------------------------------------------------
 
+def check_performance_degradation() -> bool:
+    """Checks if the system is experiencing performance degradation (LLM latency or VRAM spillover)."""
+    # 1. Check if LLM response latency is high (> 15s)
+    try:
+        from agents import LAST_QUERY_LATENCY
+        if LAST_QUERY_LATENCY > 15.0:
+            app_logger.warning(f"Performance warning: Last chat query latency was high ({LAST_QUERY_LATENCY:.2f}s)")
+            return True
+    except Exception:
+        pass
+
+    # 2. Check if model has spilled over into CPU RAM (VRAM spillover check)
+    try:
+        import requests
+        ollama_host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+        res = requests.get(f"{ollama_host}/api/ps", timeout=1.0)
+        if res.ok:
+            data = res.json()
+            for m in data.get("models", []):
+                size = m.get("size", 0)
+                vram = m.get("size_vram", 0)
+                if size > 0 and vram < size:
+                    app_logger.warning(f"Performance warning: Model {m.get('name')} has spilled into system RAM (VRAM {vram} / Size {size})")
+                    return True
+    except Exception:
+        pass
+
+    return False
+
 def format_api_response(task_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
     """Helper to structure status responses mapping next node halts."""
     next_action = state.get("next_action", "init")
@@ -353,10 +393,13 @@ def format_api_response(task_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
         status = "PROCESSING"
         next_step = "System is processing requirements extraction and analysis."
 
+    performance_warning = check_performance_degradation()
+
     return {
         "task_id": task_id,
         "status": status,
         "next_step": next_step,
+        "performance_warning": performance_warning,
         "state_data": {
             "client_request": state.get("client_request"),
             "vague_reason": state.get("vague_reason", ""),

@@ -4,6 +4,10 @@ let currentStatus = "IDLE";
 let stateData = null;
 let pollingInterval = null;
 
+// Wizard active step tracking
+let sessionActiveStep = 1;
+let currentlyViewingStep = 1;
+
 // Modal operational buffers
 let modalTarget = null; // { type: 'func'|'non-func'|'risk', id: string|number }
 let modalAction = 'edit'; // 'edit' | 'add'
@@ -239,6 +243,64 @@ ReadTimeoutError: HTTPSConnectionPool(host='api.stripe.com', port=443): Read tim
             deleteSessionPermanently(activeTaskId);
         }
     });
+
+    // Wizard step clicks
+    document.querySelectorAll(".wizard-step").forEach(step => {
+        step.addEventListener("click", () => {
+            const stepNum = parseInt(step.getAttribute("data-step"));
+            if (activeTaskId) {
+                if (stepNum <= sessionActiveStep) {
+                    navigateToStage(stepNum);
+                } else {
+                    alert("This stage is locked until previous stages are completed.");
+                }
+            } else {
+                alert("Please start or select a session first.");
+            }
+        });
+    });
+
+    // Return to active stage button click
+    const btnReturnActiveStep = document.getElementById("btn-return-active-step");
+    if (btnReturnActiveStep) {
+        btnReturnActiveStep.addEventListener("click", () => {
+            if (activeTaskId) {
+                navigateToStage(sessionActiveStep);
+            }
+        });
+    }
+
+    // Help Guide Modal listeners
+    const btnHelpTrigger = document.getElementById("btn-help-trigger");
+    const helpModalOverlay = document.getElementById("help-modal-overlay");
+    const btnHelpClose = document.getElementById("btn-help-close");
+    const btnHelpCloseFooter = document.getElementById("btn-help-close-footer");
+
+    if (btnHelpTrigger && helpModalOverlay) {
+        btnHelpTrigger.addEventListener("click", (e) => {
+            e.stopPropagation();
+            helpModalOverlay.style.display = "flex";
+        });
+    }
+
+    const closeHelp = (e) => {
+        if (e) e.stopPropagation();
+        if (helpModalOverlay) {
+            helpModalOverlay.style.display = "none";
+        }
+    };
+
+    if (btnHelpClose) btnHelpClose.addEventListener("click", closeHelp);
+    if (btnHelpCloseFooter) btnHelpCloseFooter.addEventListener("click", closeHelp);
+    
+    // Close help modal on overlay background click
+    if (helpModalOverlay) {
+        helpModalOverlay.addEventListener("click", (e) => {
+            if (e.target === helpModalOverlay) {
+                closeHelp(e);
+            }
+        });
+    }
 }
 
 // ----------------------------------------------------
@@ -266,14 +328,28 @@ async function loadSessionHistory() {
             const dateStr = new Date(sess.timestamp).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
             
             li.innerHTML = `
-                <div class="history-item-desc">${sess.client_request}</div>
-                <div class="history-item-meta">
-                    <span>${dateStr}</span>
-                    <span class="badge ${sess.status.toLowerCase()}">${sess.status}</span>
+                <div class="history-item-content" style="flex-grow: 1; min-width: 0; text-align: left;">
+                    <div class="history-item-desc" style="font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px;">${sess.client_request}</div>
+                    <div class="history-item-meta" style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted);">
+                        <span>${dateStr}</span>
+                        <span class="badge ${sess.status.toLowerCase()}">${sess.status}</span>
+                    </div>
                 </div>
+                <button class="btn-delete-session" title="Delete Session" style="flex-shrink: 0;">&times;</button>
             `;
             
             li.addEventListener("click", () => selectSession(sess.task_id));
+            
+            const delBtn = li.querySelector(".btn-delete-session");
+            if (delBtn) {
+                delBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    if (confirm(`Are you sure you want to delete this session permanently?`)) {
+                        deleteSessionPermanently(sess.task_id);
+                    }
+                });
+            }
+            
             sidebarHistoryList.appendChild(li);
         });
     } catch (e) {
@@ -289,7 +365,11 @@ async function deleteSessionPermanently(taskId) {
         });
         const result = await res.json();
         if (result.status === "success") {
-            resetWorkspace();
+            if (activeTaskId === taskId) {
+                resetWorkspace();
+            } else {
+                loadSessionHistory();
+            }
         } else {
             alert("Failed to delete session: " + result.detail);
         }
@@ -463,28 +543,38 @@ function renderState(apiResponse) {
         stopPolling();
     }
 
-    updateWizardProgressBar(stepIndex);
+    // Dynamic Performance Alert Banner control
+    const perfBanner = document.getElementById("perf-warning-banner");
+    if (perfBanner) {
+        if (apiResponse.performance_warning) {
+            perfBanner.style.display = "flex";
+        } else {
+            perfBanner.style.display = "none";
+        }
+    }
+
+    // Freeze Chat input control when processing
+    const chatInput = document.getElementById("chat-input");
+    const btnSendChat = document.getElementById("btn-send-chat");
+    if (chatInput && btnSendChat) {
+        if (currentStatus === "PROCESSING") {
+            chatInput.disabled = true;
+            chatInput.placeholder = "Chat is disabled while analysis is running...";
+            btnSendChat.disabled = true;
+        } else {
+            chatInput.disabled = false;
+            chatInput.placeholder = "Ask about existing features, deadlocks, Stripe configuration... (Press Enter to Send, Shift+Enter for New Line)";
+            btnSendChat.disabled = false;
+        }
+    }
+
+    sessionActiveStep = stepIndex;
+    currentlyViewingStep = stepIndex;
+    
     loadSessionHistory(); // Refresh history list badge states
     
-    // Switch Screen View Panels
-    document.querySelectorAll(".screen-view").forEach(s => s.classList.remove("active"));
-    
-    if (stepIndex === 1) {
-        screenPrompt.classList.add("active");
-        inputPrompt.value = stateData ? stateData.client_request : "";
-    } else if (stepIndex === 2) {
-        screenClarify.classList.add("active");
-        renderClarifyQuestions();
-    } else if (stepIndex === 3) {
-        screenRequirements.classList.add("active");
-        renderRequirementsTables();
-    } else if (stepIndex === 4) {
-        screenEstimation.classList.add("active");
-        renderEstimationControls();
-    } else if (stepIndex === 5) {
-        screenBacklog.classList.add("active");
-        renderSprintBacklog();
-    }
+    // Navigate to the current active stage view
+    navigateToStage(currentlyViewingStep);
     
     // Render console logs & chat messages
     const logsData = stateData ? (stateData.agent_logs || []) : [];
@@ -539,14 +629,121 @@ function renderState(apiResponse) {
     }
 }
 
+// Navigation and Read-Only State Helpers
+function getScreenElForStep(stepNum) {
+    if (stepNum === 1) return screenPrompt;
+    if (stepNum === 2) return screenClarify;
+    if (stepNum === 3) return screenRequirements;
+    if (stepNum === 4) return screenEstimation;
+    if (stepNum === 5) return screenBacklog;
+    return null;
+}
+
+function setScreenReadOnly(screenEl, isReadOnly) {
+    if (isReadOnly) {
+        screenEl.classList.add("readonly-mode");
+    } else {
+        screenEl.classList.remove("readonly-mode");
+    }
+    
+    // Toggle disabled status for inputs, textareas, selects
+    const inputs = screenEl.querySelectorAll("input, textarea, select");
+    inputs.forEach(el => {
+        el.disabled = isReadOnly;
+    });
+
+    // Disable all buttons in read-only panels (except return button which is outside screen-views)
+    const buttons = screenEl.querySelectorAll("button");
+    buttons.forEach(el => {
+        el.disabled = isReadOnly;
+    });
+}
+
+function navigateToStage(stepNum) {
+    currentlyViewingStep = stepNum;
+    
+    // Reset and switch screens
+    document.querySelectorAll(".screen-view").forEach(s => {
+        s.classList.remove("active");
+        setScreenReadOnly(s, false);
+    });
+    
+    const banner = document.getElementById("readonly-banner");
+    const bannerText = banner ? banner.querySelector("span:not([style*='font-size'])") : null;
+    
+    const screenNames = {
+        1: "Prompt Box",
+        2: "Clarification Board",
+        3: "Requirement Board",
+        4: "Estimation Dashboard",
+        5: "Sprint Board"
+    };
+
+    if (stepNum < sessionActiveStep) {
+        // Viewing past step -> Read-Only Mode
+        if (banner) {
+            banner.style.display = "flex";
+            if (bannerText) {
+                bannerText.textContent = `Viewing ${screenNames[stepNum] || 'Stage'} (Read-Only Mode). No changes can be saved.`;
+            }
+        }
+        
+        const screenEl = getScreenElForStep(stepNum);
+        if (screenEl) {
+            screenEl.classList.add("active");
+            setScreenReadOnly(screenEl, true);
+        }
+    } else {
+        // Viewing current active step -> Edit Mode
+        if (banner) banner.style.display = "none";
+        
+        const screenEl = getScreenElForStep(stepNum);
+        if (screenEl) {
+            screenEl.classList.add("active");
+            setScreenReadOnly(screenEl, false);
+        }
+    }
+    
+    // Render specific data
+    if (stepNum === 1) {
+        inputPrompt.value = (stateData && stateData.client_request) ? stateData.client_request : "";
+    } else if (stepNum === 2) {
+        renderClarifyQuestions();
+    } else if (stepNum === 3) {
+        renderRequirementsTables();
+    } else if (stepNum === 4) {
+        renderEstimationControls();
+    } else if (stepNum === 5) {
+        renderSprintBacklog();
+    }
+    
+    updateWizardProgressBarHighlight(stepNum);
+}
+
 function updateWizardProgressBar(activeStep) {
+    updateWizardProgressBarHighlight(activeStep);
+}
+
+function updateWizardProgressBarHighlight(viewingStep) {
     document.querySelectorAll(".wizard-step").forEach(step => {
         const stepNum = parseInt(step.getAttribute("data-step"));
         step.className = "wizard-step";
-        if (stepNum === activeStep) {
+        
+        if (stepNum === viewingStep) {
             step.classList.add("active");
-        } else if (stepNum < activeStep) {
+        } else if (stepNum < sessionActiveStep) {
             step.classList.add("completed");
+        }
+    });
+
+    document.querySelectorAll(".wizard-connector").forEach(conn => {
+        const connNum = parseInt(conn.getAttribute("data-connector"));
+        conn.className = "wizard-connector";
+        
+        if (connNum < sessionActiveStep - 1) {
+            conn.classList.add("completed");
+        } else if (connNum === sessionActiveStep - 1) {
+            conn.classList.add("active");
         }
     });
 }
@@ -899,10 +1096,10 @@ function resetWorkspace() {
     statusBadge.className = "badge idle";
     
     btnCancelAnalysis.style.display = "none";
-    updateWizardProgressBar(1);
-    document.querySelectorAll(".screen-view").forEach(s => s.classList.remove("active"));
-    screenPrompt.classList.add("active");
-    inputPrompt.value = "";
+    
+    sessionActiveStep = 1;
+    currentlyViewingStep = 1;
+    navigateToStage(1);
     
     loadSessionHistory();
     

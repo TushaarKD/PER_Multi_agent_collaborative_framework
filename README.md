@@ -1,80 +1,189 @@
-# Multi-Agent Collaborative Framework
+# Multi-Agent Collaborative Framework (MCF)
+### Stateful Enterprise Pre-Development Software Planning Dashboard
 
-An automated pre-development enterprise software planning dashboard. The system orchestrates specialized business, tech, and quality gate agents in a stateful pipeline powered by LangGraph, SQLite, and ChromaDB. It targets a real-world enterprise codebase (Django-Oscar) to analyze AST impacts, search historical resolutions, cross-validate compliance policies, and compile sprint boards.
-
----
-
-## Technical Features
-
-1. **Enterprise Repository Integration (Django-Oscar)**:
-   * Dynamically runs syntactic AST scans using python code scanners.
-   * Restricts analysis scope to target modules (e.g. checkout, shipping, partner) matching request terms to keep LLM context clean.
-
-2. **Git History & Hotspots**:
-   * Analyzes actual repository commits to output developer familiarity rosters and codebase modification hotspots, mapping tasks dynamically to top historic contributors based on active skills and capacity limits.
-
-3. **Operational Logs & Incidents**:
-   * Simulates real e-commerce production crashes (deadlocks, payment latency, and view crashes). Serves as diagnostic entry points for pre-development patching plans.
-
-4. **Graph-RAG Coupling**:
-   * Employs static module dependency layouts to trace downstream modular side-effects (e.g. changes in catalogue propagating up to basket and order placement views).
-
-5. **Security & Governance Gatekeeping (Quality Critic)**:
-   * Audits generated checkouts and databases task cards against strict corporate coding policies (e.g. enforcing transaction boundaries, prohibiting raw SQL cursor actions, and enforcing timeouts on external Stripe APIs).
-   * Automatically loops back to PM requirements nodes for self-correction if policy compliance checks fail.
-
-6. **Interactive Cancel Flows**:
-   * Allows the user to cancel analysis in the middle of a wizard run.
-   * Provides a dual option to either **Keep in History** (resets the screen but leaves the session row in SQLite and sidebar to resume later) or **Delete Permanently** (sends an API DELETE call to wipe the session metadata and database history).
+An advanced, production-grade agentic planning framework that automates the pre-development analysis phase of enterprise software engineering. By orchestrating specialized business, tech, and quality gate agents in a stateful pipeline, the system parses raw client prompts or incident logs, runs static AST code navigation, searches historical vector records, cross-evaluates corporate compliance guidelines, and compiles structured, sprint-ready backlog task boards.
 
 ---
 
-## Visual Design (Slate Light Mode)
+## 1. System Architecture & LangGraph Workflow
 
-The UI has been customized to look clean, high-contrast, and editorial:
-* **Backgrounds**: Soft slate gray/off-white (`#f8fafc` / `#ffffff`) with hairline borders (`#e2e8f0`).
-* **Interactive Elements**: Royal blue accents (`#2563eb`) and solid charcoal buttons (`#0f172a`) with crisp hover transitions. No neon glows or glassmorphic blur filters are used.
-* **Console Pane**: The build terminal logs drawer (`#live-console`) at the bottom of the workspace remains dark, styled with static high-contrast light text colors to guarantee readability.
+The entire lifecycle is modeled as a stateful graph using **LangGraph**. Rather than a simple linear prompt pipeline, the framework supports active routing, human-in-the-loop validation checkpoints (breakpoints), and automatic corrective feedback loops:
+
+```mermaid
+graph TD
+    Start([1. POST /analyze]) --> ReqAgent[2. Requirements Analyzer Node]
+    ReqAgent --> VagueCheck{Is Request Vague?}
+    
+    VagueCheck -->|YES: Generate Qs| Clarify[3. Clarification Node]
+    Clarify --> BreakClarify[Breakpoint: Clarification Response]
+    BreakClarify -->|User Answers| ReqAgent
+    
+    VagueCheck -->|NO: Structured Req| Break1{Breakpoint: Req Review}
+    Break1 -->|User Confirms| ImpAgent[4. Impact Analyzer Node]
+    
+    ImpAgent <--> |Tool 1: Semantic Search| DB[(ChromaDB: Docs & History)]
+    ImpAgent <--> |Tool 2: AST Code Scanner| Codebase[Simulated Python Source Code]
+    
+    ImpAgent --> EstAgent[5. Effort & Risk Estimator Node]
+    EstAgent <--> |Tool 3: Similarity Matcher| DB
+    
+    EstAgent --> Break2{Breakpoint: Est Review}
+    
+    Break2 -->|User Confirms| TaskAgent[6. Task Breakdown Node]
+    TaskAgent <--> |Tool 4: Roster Matcher| Team[(Team Database & Capacity)]
+    
+    TaskAgent --> CriticAgent[7. Quality Critic Node]
+    CriticAgent -->|FAIL: Return feedback| ReqAgent
+    CriticAgent -->|PASS| Output[8. Build PDF Report & End]
+```
+
+### The 5-Stage Wizard Workflow
+1. **Stage 1: Prompt Input**: User enters a raw client feature request or selects a simulated incident log.
+2. **Stage 2: Clarification**: If the Product Manager agent flags the prompt as vague or duplicating out-of-the-box features, it halts the graph and presents 1-5 targeted business questions.
+3. **Stage 3: Requirements Validation Board (Breakpoint 1)**: User reviews, edits, adds, or deletes functional and non-functional requirements. 
+4. **Stage 4: Code Impact & Estimation Board (Breakpoint 2)**: Displays target files and tables affected. User adjusts effort sliders and adds risk mitigations.
+5. **Stage 5: Sprint Backlog Board**: Quality Critic runs validation. If passed, allocated developer task cards and the final PDF download option are displayed. If failed, the system auto-routes back to Stage 3.
 
 ---
 
-## Local Model Configuration (Ollama)
+## 2. Multi-Agent Roster & Specialized Node Logic
 
-The orchestration layer is configured to use the following local model hierarchy:
-* **Main LLM**: `hf.co/unsloth/Qwen2.5-Coder-7B-Instruct-GGUF:Q8_0` (optimized for code repositories and JSON schema compliance).
-* **Backup LLM**: `hf.co/unsloth/Qwen3.5-9B-GGUF:Q8_0` (8-bit General model).
-* **Reasoning Suppression**: A global instruction is automatically appended to prompt templates to suppress `<think>` tag generation. This guarantees high speed and prevents formatting crashes during JSON validation.
+The pipeline orchestrates five specialized agents, each mapping to a distinct node in `Project_work/agents.py`:
+
+* **Product Manager (Requirements Node)**: 
+  Extracts functional/non-functional requirements. If the prompt is vague, it formulates targeted business questions. It features a programmatic bypass: if user-approved requirements already exist in the state, it reuses them directly to guarantee **0% data loss** during correction loops.
+* **System Architect (Code Impact Node)**: 
+  Retrieves system design documents from ChromaDB and runs AST-based static code tree navigation on relevant sub-apps (e.g. checkout, shipping) to trace files to modify, new files to create, and databases to update. It crosses checkouts with static module dependency graphs to map downstream side-effects.
+* **Delivery Lead (Estimation Node)**: 
+  Queries the vector store for similar historical tickets to compute a data-backed Three-Point Estimate (Optimistic, Expected, Pessimistic hours). If the user has already customized effort metrics, it preserves their selections and merges new risks into the risk register without duplicates.
+* **Tech Lead (Task Breakdown Node)**: 
+  Deconstructs files, databases, and estimates into JIRA-like task cards. It matches developer profiles from a Git-familiarity roster, making sure sum hours do not exceed developers' sprint capacity. It appends compliance post-processing details directly to task descriptions.
+* **Quality Critic (Auditing Gatekeeper)**: 
+  Audits requirements, file mappings, estimations, and task boards against security and reliability policies. If any check fails, it writes highly prescriptive corrective instructions, citing the violating Task/Req ID, and routes the thread back to Stage 3.
 
 ---
 
-## Quick Start Guide
+## 3. Data Infrastructure & Storage
+
+The system utilizes a dual-database layout for persistent session state and semantic retrieval context:
+
+### SQLite Session History (`history.db`)
+Stores the complete state and metadata of planning sessions. 
+- **Checkpointer Hydration**: Relies on LangGraph's checkpointer cache. If the in-memory checkpointer is reset (e.g. server restart), the system fetches state data from `history.db` and updates the checkpointer, ensuring seamless history transitions.
+- **Incident Mapping**: Bridges simulated production alerts directly into workspace analysis entries.
+
+### ChromaDB RAG Vector Store
+Located under `Project_work/chroma_db/`, it contains two key semantic collections:
+1. **`system_documentation`**: Stores technical descriptions of core django-oscar app interfaces (e.g. Checkout, Basket, Shipping repository, Partner strategies). Used to check native support.
+2. **`historical_tickets`**: Indexes past development tickets, their description, estimated vs. actual hours, and risks. Used for mathematical comparison during effort calculations.
+
+---
+
+## 4. Corporate Compliance Policies (The Critic's Audit Rules)
+
+All planning compilation outputs must conform to the following architectural policies:
+
+| Policy ID | Category | Core Rule | Prohibited Pattern |
+| :--- | :--- | :--- | :--- |
+| **DB-01** | Database Safeguards | Checkout writes & Order saves must execute inside a `django.db.transaction.atomic` transaction block. | Direct sequential saves in views or mixins without atomic transaction context. |
+| **SEC-01** | SQL Security | All queries must utilize standard Django ORM methods to prevent SQL injection. | Calling `.raw()` SQL execution or establishing direct database cursor connections. |
+| **RES-01** | Resilience | External network connections (e.g., Stripe API, gateways) must set timeout parameters (max 5s) and retry mechanics. | Blocking checkout thread processes indefinitely on synchronous HTTP calls. |
+| **SEC-02** | Credentials | Hardcoding credentials, API secret keys, or passwords in codebase settings files is strictly forbidden. | Directly assigning token strings to models or service files (must read from env/vault). |
+
+---
+
+## 5. UI/UX Design & Premium Controls
+
+The frontend dashboard (`Project_work/static/`) has been customized to provide a beautiful, cohesive, and light-editorial look:
+* **Visual Palette (Slate Light Mode)**: Pure white background cards (`#ffffff`) on a soft slate canvas (`#f8fafc`) bounded by clean gray lines (`#e2e8f0`) and charcoal active accents (`#0f172a`).
+* **Wizard Connectors**: Thicker, color-coded connector lines (gray for upcoming steps, royal blue for active, and green for completed) to visualize stage progression clearly.
+* **Read-Only Stage Navigation**: Clicking completed wizard steps (green) opens their boards in **Read-Only Mode** (hiding add/delete/confirm inputs, showing a banner alert) to prevent modifications while browsing historical steps. A `[Return to Current Stage]` button is provided.
+* **Light-Mode Console Drawer**: Replaced the dark console pane with a clean, light-mode background matching the main canvas, ensuring text contrast, with distinct formatting for system entries, agent outputs, and chat bubbles.
+* **Help workflow Manual Modal**: A permanent circular `?` button in the header opens a formatted HTML user manual explaining how MCF works, its stages, policies, and loop cycles.
+
+---
+
+## 6. Repository Layout & Mappings
+
+```text
+My_Project/
+├── README.md                           # Main workspace documentation (This file)
+├── .env                                # Local configuration variables
+├── test_sample.txt                     # 10 copy-pasteable test scenarios
+├── dummy_project_data/                 # Simulated target codebase (Django-Oscar structure)
+│   └── src/oscar/apps/
+│       ├── checkout/                   # Checkout process flow and session states
+│       ├── basket/                     # Cart templates and active basket items
+│       ├── partner/                    # Partner strategies and stock records
+│       ├── shipping/                   # Delivery rates calculators
+│       └── ... (other oscar apps)
+└── Project_work/
+    ├── requirements.txt                # Backend package dependencies
+    ├── main.py                         # FastAPI web endpoints & REST APIs
+    ├── graph.py                        # LangGraph structure and edge routing
+    ├── agents.py                       # PM, Architect, Scrum, Tech Lead & Critic nodes
+    ├── db_manager.py                   # SQLite histories and ChromaDB embeddings
+    ├── code_scanner.py                 # Syntactic AST file analyzer
+    ├── report_builder.py               # Custom PDF report compiler (fpdf2)
+    ├── test_backend.py                 # Automated E2E integration test runner
+    ├── history.db                      # SQLite session storage database
+    ├── static/                         # Dashboard files
+    │   ├── index.html                  # HTML structure
+    │   ├── index.css                   # Custom stylesheets
+    │   └── app.js                      # Application state controller
+    └── logs/
+        └── analysis.log                # Core daily-rotating server log
+```
+
+---
+
+## 7. Setup & Running Instructions
 
 ### Step 1: Virtual Environment Setup
-Ensure Python virtual environment is activated and dependencies are loaded:
+Ensure Python 3.10+ is installed. Activate the environment and install dependencies:
 ```powershell
+# Create environment (if not already set up)
+python -m venv .venv
+
+# Activate environment
 .\.venv\Scripts\activate
+
+# Install requirements
 pip install -r Project_work/requirements.txt
 ```
 
-### Step 2: Initialize and Seed Vector Databases
-Seed ChromaDB collections with Django-Oscar system documents and historical issue histories:
+### Step 2: Initialize and Seed Databases
+Populate the ChromaDB collections with Django-Oscar documents and ticket benchmarks:
 ```powershell
 python Project_work/db_manager.py
 ```
 
-### Step 3: Start the Backend Web Server
-Run Uvicorn to serve the API on port 8000:
+### Step 3: Run the FastAPI Web Server
+Start the Uvicorn reload server:
 ```powershell
 uvicorn Project_work.main:app --reload
 ```
 
 ### Step 4: Open the Dashboard
-Access the interface in your browser:
+Navigate to the web interface in your browser:
 ```
 http://127.0.0.1:8000/
 ```
+Swagger interactive API docs are available at `http://127.0.0.1:8000/docs`.
 
 ---
 
-## Testing Scenarios
-Refer to [test_sample.txt](file:///d:/Tushar/BITS/4th_SEM/My_Project/test_sample.txt) in the root workspace folder for 10 copy-pasteable scenarios covering vague requests, detailed feature enhancements, system trace logs, and policy violation loops.
+## 8. Testing Scenarios & Verification
+
+### Automated Integration Test Suite
+To verify the end-to-end multi-agent pipeline and PDF generation programmatically:
+```powershell
+python Project_work/test_backend.py
+```
+
+### Manual Testing Reference
+Open [test_sample.txt](file:///d:/Tushar/BITS/4th_SEM/My_Project/test_sample.txt) to copy-paste real scenario scripts.
+- **Scenario 1-3**: Vague input and duplication checks.
+- **Scenario 4-6**: Feature additions (Virtual Shipping, Strategy Inventory).
+- **Scenario 7-9**: System errors (Checkout deadlocks, Catalogue attributes view crashes).
+- **Scenario 10**: Compliance correction loops (Voucher expirations triggering policy checks).

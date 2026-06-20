@@ -18,7 +18,6 @@ Project_work/chroma_db/
 Project_work/reports/
 
 # Environment configurations and secrets
-.env
 .env.local
 .env.*.local
 
@@ -35,3 +34,6 @@ Project_work/reports/
 Abstract/
 Abstract_Viva/
 Project_work/logs/
+Mid_Sem/
+Final_Submission/
+test_sample.txt
