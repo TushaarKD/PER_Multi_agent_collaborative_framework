@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,19 +8,24 @@
     <!-- Google Fonts Outfit & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="/static/index.css?v=1.2">
 </head>
+
 <body>
     <div id="app-container">
         <!-- Sidebar: History & Actions -->
         <aside id="sidebar">
             <div class="sidebar-header">
                 <div class="title-block">
-                    <h1 style="font-size: 15px; line-height: 1.3; font-family: var(--font-heading); font-weight: 700; color: var(--text-primary);">Multi-Agent Collaborative Framework</h1>
+                    <h1
+                        style="font-size: 15px; line-height: 1.3; font-family: var(--font-heading); font-weight: 700; color: var(--text-primary);">
+                        Multi-Agent Collaborative Framework</h1>
                 </div>
             </div>
-            
+
             <button id="btn-new-session" class="btn btn-primary btn-block">
                 <span class="icon">+</span> New Analysis
             </button>
@@ -42,7 +48,7 @@
                     </li>
                 </ul>
             </div>
-            
+
             <div class="history-section">
                 <h2>Session History</h2>
                 <ul id="history-list">
@@ -53,57 +59,113 @@
 
         <!-- Main Workspace -->
         <main id="workspace">
-            <!-- Header Status Bar -->
-            <header id="workspace-header">
-                <div class="status-info">
-                    <span class="status-label">Active Thread:</span>
-                    <span id="active-task-id" class="status-value">None</span>
-                    <span id="status-badge" class="badge">Idle</span>
-                    <button id="btn-cancel-analysis" class="btn btn-secondary btn-sm" style="display: none; background: #fef2f2; color: #991b1b; border: 1px solid #fee2e2; margin-left: 12px; font-weight: 500;">Cancel Analysis</button>
-                </div>
-                
-                <!-- Wizard Navigation Indicators -->
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div class="wizard-steps">
-                        <div class="wizard-step active" data-step="1" style="cursor: pointer;">1. Prompt</div>
-                        <div class="wizard-connector" data-connector="1"></div>
-                        <div class="wizard-step" data-step="2" style="cursor: pointer;">2. Clarify</div>
-                        <div class="wizard-connector" data-connector="2"></div>
-                        <div class="wizard-step" data-step="3" style="cursor: pointer;">3. Requirements</div>
-                        <div class="wizard-connector" data-connector="3"></div>
-                        <div class="wizard-step" data-step="4" style="cursor: pointer;">4. Estimation</div>
-                        <div class="wizard-connector" data-connector="4"></div>
-                        <div class="wizard-step" data-step="5" style="cursor: pointer;">5. Sprint Board</div>
+            <!-- Restructured Double-Decker Header Status Bar -->
+            <header id="workspace-header" class="double-decker">
+                <div class="header-row-1">
+                    <div class="status-info">
+                        <span class="status-label">Active Thread:</span>
+                        <div class="status-value-container"
+                            style="display: inline-flex; align-items: center; gap: 4px; position: relative;">
+                            <span id="active-task-id" class="status-value" title="Click to copy Session ID"
+                                style="cursor: pointer;">None</span>
+                            <button id="btn-copy-session" class="btn-copy" title="Copy Session ID"
+                                style="background: none; border: none; padding: 2px; cursor: pointer; color: var(--text-muted); display: inline-flex; align-items: center;">
+                                <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14"
+                                    style="pointer-events: none;">
+                                    <path
+                                        d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"
+                                        fill="currentColor" />
+                                </svg>
+                            </button>
+                            <span id="copy-toast" class="copy-toast"
+                                style="display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #0f172a; color: #ffffff; padding: 2px 6px; border-radius: 4px; font-size: 10px; z-index: 10;">Copied!</span>
+                        </div>
+                        <span id="status-badge" class="badge">Idle</span>
                     </div>
-                    <button id="btn-help-trigger" class="btn btn-secondary" style="width: 28px; height: 28px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; border: 1px solid var(--border-color); background: #ffffff; cursor: pointer; color: var(--text-secondary);" title="Workflow Guide">?</button>
+
+                    <div class="header-actions-right" style="display: flex; align-items: center; gap: 12px;">
+                        <button id="btn-cancel-analysis" class="btn btn-secondary btn-sm cancel-btn"
+                            style="display: none; background: #fef2f2; color: #991b1b; border: 1px solid #fee2e2; font-weight: 500;">Cancel
+                            Analysis</button>
+                        <button id="btn-help-trigger" class="btn btn-secondary help-btn"
+                            style="width: 28px; height: 28px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; border: 1px solid var(--border-color); background: #ffffff; cursor: pointer; color: var(--text-secondary);"
+                            title="Workflow Guide">?</button>
+                    </div>
+                </div>
+
+                <div class="header-row-2"
+                    style="width: 100%; border-top: 1px solid var(--border-color); padding: 12px 32px 8px 32px; display: flex; align-items: center; background: #ffffff;">
+                    <div class="wizard-pipeline-container"
+                        style="position: relative; width: 100%; display: flex; flex-direction: column;">
+                        <div class="wizard-steps"
+                            style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                            <div class="wizard-step active" data-step="1" style="cursor: pointer;">1. Enter Request</div>
+                            <div class="wizard-connector" data-connector="1" style="flex-grow: 1; margin: 0 12px;"></div>
+                            <div class="wizard-step" data-step="2" style="cursor: pointer;">2. Scope Clarification</div>
+                            <div class="wizard-connector" data-connector="2" style="flex-grow: 1; margin: 0 12px;"></div>
+                            <div class="wizard-step" data-step="3" id="wizard-step-3" style="cursor: pointer;">3. Requirements Drafting</div>
+                            <div class="wizard-connector" data-connector="3" style="flex-grow: 1; margin: 0 12px;"></div>
+                            <div class="wizard-step" data-step="4" style="cursor: pointer;">4. Code Impact</div>
+                            <div class="wizard-connector" data-connector="4" style="flex-grow: 1; margin: 0 12px;"></div>
+                            <div class="wizard-step" data-step="5" style="cursor: pointer;">5. Effort Estimation</div>
+                            <div class="wizard-connector" data-connector="5" style="flex-grow: 1; margin: 0 12px;"></div>
+                            <div class="wizard-step" data-step="6" style="cursor: pointer;">6. Sprint Backlog</div>
+                            <div class="wizard-connector" data-connector="6" style="flex-grow: 1; margin: 0 12px;"></div>
+                            <div class="wizard-step" data-step="7" id="wizard-step-7" style="cursor: pointer;">7. Compliance Audit</div>
+                        </div>
+
+                        <!-- Curved dashed loop connector line from Stage 7 back to Stage 3 -->
+                        <svg id="correction-loop-line" viewBox="0 0 1000 60" preserveAspectRatio="none"
+                            style="display: none; position: absolute; left: 0; top: 12px; width: 100%; height: 60px; pointer-events: none; overflow: visible; z-index: 5;">
+                            <path id="loop-path" d="M 950,10 C 950,55 450,55 450,10" fill="none" stroke="#dc2626"
+                                stroke-width="2" stroke-dasharray="4,4" marker-end="url(#arrow)"></path>
+                            <defs>
+                                <marker id="arrow" viewBox="0 0 10 10" refX="3" refY="5" markerWidth="6"
+                                    markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626" />
+                                </marker>
+                            </defs>
+                        </svg>
+                    </div>
                 </div>
             </header>
 
             <!-- Workspace Screen Content Views -->
             <div id="content-pane" style="position: relative;">
                 <!-- Read-Only View Banner -->
-                <div id="readonly-banner" style="display: none; background: #fffbeb; border: 1px solid #fef3c7; border-left: 4px solid var(--color-warning); padding: 12px 20px; border-radius: 8px; margin-bottom: 20px; align-items: center; justify-content: space-between; gap: 16px;">
-                    <div style="display: flex; align-items: center; gap: 8px; color: #78350f; font-size: 13px; font-weight: 500;">
+                <div id="readonly-banner"
+                    style="display: none; background: #fffbeb; border: 1px solid #fef3c7; border-left: 4px solid var(--color-warning); padding: 12px 20px; border-radius: 8px; margin-bottom: 20px; align-items: center; justify-content: space-between; gap: 16px;">
+                    <div
+                        style="display: flex; align-items: center; gap: 8px; color: #78350f; font-size: 13px; font-weight: 500;">
                         <span style="font-size: 16px;">⚠️</span>
                         <span>Viewing history stage in Read-Only mode. No changes can be saved.</span>
                     </div>
-                    <button id="btn-return-active-step" class="btn btn-secondary btn-sm" style="background: #ffffff; border-color: #cbd5e1; font-weight: 600;">Return to Active Stage</button>
+                    <button id="btn-return-active-step" class="btn btn-secondary btn-sm"
+                        style="background: #ffffff; border-color: #cbd5e1; font-weight: 600;">Return to Active
+                        Stage</button>
                 </div>
-                
+
                 <!-- Screen 1: Prompt Input -->
                 <section id="screen-prompt" class="screen-view active">
                     <div class="welcome-container">
                         <h2>Automated Pre-Development Planning</h2>
-                        <p>Describe your feature request or select a simulated outage log from the left panel. The collaborative agent framework will run AST code navigation, ChromaDB historical context search, and compile a structured sprint plan.</p>
+                        <p>Describe your feature request or select a simulated outage log from the left panel. The
+                            collaborative agent framework will run AST code navigation, ChromaDB historical context
+                            search, and compile a structured sprint plan.</p>
                     </div>
-                    
+
                     <div class="prompt-box-card">
-                        <textarea id="input-prompt" placeholder="Describe the feature request in detail (e.g., 'Add Stripe checkout support to routes and services, supporting guest checkout and USD currency only')"></textarea>
-                        
+                        <textarea id="input-prompt"
+                            placeholder="Describe the feature request in detail (e.g., 'Add Stripe checkout support to routes and services, supporting guest checkout and USD currency only')"></textarea>
+
                         <div class="prompt-actions">
                             <div class="templates-list">
-                                <span class="template-chip" data-text="Add support to check shipping strategies for digital products, setting shipping method price to zero if products are virtual.">Virtual Shipping</span>
-                                <span class="template-chip" data-text="Implement customized partner strategies in strategy.py to allow dynamic item stock check.">Strategy Inventory</span>
+                                <span class="template-chip"
+                                    data-text="Add support to check shipping strategies for digital products, setting shipping method price to zero if products are virtual.">Virtual
+                                    Shipping</span>
+                                <span class="template-chip"
+                                    data-text="Implement customized partner strategies in strategy.py to allow dynamic item stock check.">Strategy
+                                    Inventory</span>
                             </div>
                             <button id="btn-submit-prompt" class="btn btn-accent">Initialize Analysis</button>
                         </div>
@@ -112,21 +174,30 @@
 
                 <!-- Screen 2: Clarification Q&A Chat -->
                 <section id="screen-clarify" class="screen-view">
-                    <div class="section-title-block">
-                        <h2>Elicitation Scope Elicitation</h2>
-                        <p>The PM agent flagged your initial request as too vague. Please answer these targeted questions to help establish system boundaries.</p>
+                    <div class="section-title-block" style="position: relative;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;">
+                            <h2 style="margin: 0;">Requirement Scope Clarification</h2>
+                            <span class="agent-role-badge pm-badge"><span class="avatar-dot"></span>Product Manager
+                                Agent</span>
+                        </div>
+                        <p>The PM agent flagged your initial request as too vague. Please answer these targeted
+                            questions to help establish system boundaries.</p>
                     </div>
-                    
+
                     <!-- Clarification Warning Alert -->
-                    <div id="clarify-reason-card" class="card critic-feedback-alert" style="display: none; border-left: 4px solid var(--color-warning); background: #fffbeb; margin-bottom: 20px; padding: 16px; border-radius: 8px;">
-                        <h3 style="color: #b45309; margin-top: 0; margin-bottom: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 600;">
+                    <div id="clarify-reason-card" class="card critic-feedback-alert"
+                        style="display: none; border-left: 4px solid var(--color-warning); background: #fffbeb; margin-bottom: 20px; padding: 16px; border-radius: 8px;">
+                        <h3
+                            style="color: #b45309; margin-top: 0; margin-bottom: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 600;">
                             <span style="font-size: 18px;">⚠️</span> Clarification Required
                         </h3>
-                        <div id="clarify-reason-text" style="color: #78350f; font-size: 13px; line-height: 1.5; font-family: var(--font-body);">
+                        <div id="clarify-reason-text"
+                            style="color: #78350f; font-size: 13px; line-height: 1.5; font-family: var(--font-body);">
                             <!-- Dynamically loaded reason -->
                         </div>
                     </div>
-                    
+
                     <div class="card clarify-card">
                         <form id="clarify-form">
                             <div id="clarify-questions-container">
@@ -139,21 +210,32 @@
 
                 <!-- Screen 3: Requirements Validation Board -->
                 <section id="screen-requirements" class="screen-view">
-                    <div class="section-title-block">
-                        <h2>Review & Validate Requirements</h2>
-                        <p>Verify the functional and non-functional requirements extracted by the Product Manager agent. You can add new requirements, edit existing descriptions, or adjust priorities before proceeding.</p>
+                    <div class="section-title-block" style="position: relative;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;">
+                            <h2 style="margin: 0;">Review & Validate Requirements</h2>
+                            <span class="agent-role-badge pm-approval-badge"><span class="avatar-dot"></span>Product
+                                Manager Agent (Awaiting Approval)</span>
+                        </div>
+                        <p>Verify the functional and non-functional requirements extracted by the Product Manager agent.
+                            You can add new requirements, edit existing descriptions, or adjust priorities before
+                            proceeding.</p>
                     </div>
-                    
+
                     <!-- Critic Correction Feedback Warning Alert -->
-                    <div id="requirements-critic-feedback" class="card critic-feedback-alert" style="display: none; border-left: 4px solid var(--color-danger); background: #fef2f2; margin-bottom: 20px; padding: 16px; border-radius: 8px;">
-                        <h3 style="color: #991b1b; margin-top: 0; margin-bottom: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 600;">
-                            <span style="font-size: 18px;">⚠️</span> Quality Critic Validation Feedback & Suggested Fixes
+                    <div id="requirements-critic-feedback" class="card critic-feedback-alert"
+                        style="display: none; border-left: 4px solid var(--color-danger); background: #fef2f2; margin-bottom: 20px; padding: 16px; border-radius: 8px;">
+                        <h3
+                            style="color: #991b1b; margin-top: 0; margin-bottom: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 600;">
+                            <span style="font-size: 18px;">⚠️</span> Quality Critic Validation Feedback & Suggested
+                            Fixes
                         </h3>
-                        <div id="requirements-critic-text" style="color: #7f1d1d; font-size: 13px; line-height: 1.5; font-family: var(--font-body);">
+                        <div id="requirements-critic-text"
+                            style="color: #7f1d1d; font-size: 13px; line-height: 1.5; font-family: var(--font-body);">
                             <!-- Dynamically loaded feedback -->
                         </div>
                     </div>
-                    
+
                     <!-- Functional Table -->
                     <div class="card requirements-card">
                         <h3>Functional Requirements</h3>
@@ -191,37 +273,55 @@
                         </table>
                         <button id="btn-add-non-func" class="btn btn-secondary btn-sm">+ Add Non-Functional</button>
                     </div>
-                    
+
                     <div class="action-footer">
-                        <button id="btn-approve-req" class="btn btn-accent">Confirm & Run Architectural Analysis</button>
+                        <button id="btn-approve-req" class="btn btn-accent">Confirm & Run Architectural
+                            Analysis</button>
                     </div>
                 </section>
 
-                <!-- Screen 4: Code Impact & Estimation Dashboard -->
+                <!-- Screen 4: Code Impact Screen -->
+                <section id="screen-impact" class="screen-view">
+                    <div class="section-title-block">
+                        <h2>System Architectural Code Impact Analysis</h2>
+                        <p>Review the precise physical file paths and database tables affected by the requirements, scanned from the codebase directory.</p>
+                    </div>
+
+                    <div class="card" style="margin-bottom: 24px; padding: 20px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 16px;">
+                            <h3 style="margin: 0;">Impacted Codebase Files</h3>
+                            <span class="agent-role-badge architect-badge"><span class="avatar-dot"></span>System Architect</span>
+                        </div>
+                        <div class="file-impact-list" id="impact-files-container" style="max-height: 250px; overflow-y: auto; margin-bottom: 20px;">
+                            <!-- Loaded dynamically -->
+                        </div>
+
+                        <h3 class="margin-top" style="border-top: 1px solid var(--border-color); padding-top: 16px; margin-top: 16px;">Database Tables Affected</h3>
+                        <div class="db-impact-list" id="impact-tables-container">
+                            <!-- Loaded dynamically -->
+                        </div>
+                    </div>
+
+                    <div class="action-footer">
+                        <button id="btn-approve-impact" class="btn btn-accent">Confirm & Proceed to Effort Estimation</button>
+                    </div>
+                </section>
+
+                <!-- Screen 5: Effort Estimation & Risks -->
                 <section id="screen-estimation" class="screen-view">
                     <div class="section-title-block">
-                        <h2>System Architectural Impact & Estimations</h2>
-                        <p>Analyze the codebase tables/files affected and adjust effort estimations. The estimates below are generated using historical similar tasks retrieved from our vector store.</p>
+                        <h2>Three-Point Effort Estimation & Risk Registry</h2>
+                        <p>Analyze and adjust effort estimations. The estimates below are generated using historical similar tasks retrieved from our vector store database.</p>
                     </div>
-                    
+
                     <div class="split-pane">
-                        <!-- Left Panel: Codebase AST File Map -->
+                        <!-- Left Panel: Effort Estimations -->
                         <div class="card pane-card">
-                            <h3>Impacted Codebase Files</h3>
-                            <div class="file-impact-list" id="impact-files-container">
-                                <!-- Loaded dynamically -->
+                            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 16px;">
+                                <h3 style="margin: 0;">Effort Metrics Slider Adjustments</h3>
+                                <span class="agent-role-badge delivery-badge"><span class="avatar-dot"></span>Delivery Lead</span>
                             </div>
-                            
-                            <h3 class="margin-top">Database Tables Affected</h3>
-                            <div class="db-impact-list" id="impact-tables-container">
-                                <!-- Loaded dynamically -->
-                            </div>
-                        </div>
-                        
-                        <!-- Right Panel: Hours Slider Controls & Risk Registry -->
-                        <div class="card pane-card">
-                            <h3>Three-Point Effort Estimations</h3>
-                            
+
                             <div class="slider-control">
                                 <div class="slider-header">
                                     <span>Optimistic (Min) Hours</span>
@@ -229,7 +329,7 @@
                                 </div>
                                 <input type="range" id="slide-opt" min="1" max="100">
                             </div>
-                            
+
                             <div class="slider-control">
                                 <div class="slider-header">
                                     <span>Expected (Likely) Hours</span>
@@ -237,7 +337,7 @@
                                 </div>
                                 <input type="range" id="slide-exp" min="1" max="100">
                             </div>
-                            
+
                             <div class="slider-control">
                                 <div class="slider-header">
                                     <span>Pessimistic (Max) Hours</span>
@@ -245,44 +345,68 @@
                                 </div>
                                 <input type="range" id="slide-pess" min="1" max="100">
                             </div>
-                            
-                            <h3 class="margin-top">Risk Register & Mitigations</h3>
+                        </div>
+
+                        <!-- Right Panel: Risk Registry -->
+                        <div class="card pane-card">
+                            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 16px;">
+                                <h3 style="margin: 0;">Risk Register & Mitigations</h3>
+                                <span class="agent-role-badge delivery-badge"><span class="avatar-dot"></span>Delivery Lead</span>
+                            </div>
                             <div id="risks-container">
                                 <!-- Loaded dynamically -->
                             </div>
-                            <button id="btn-add-risk" class="btn btn-secondary btn-sm">+ Add Risk</button>
+                            <button id="btn-add-risk" class="btn btn-secondary btn-sm" style="margin-top: 10px;">+ Add Risk</button>
                         </div>
                     </div>
-                    
+
                     <div class="action-footer">
                         <button id="btn-approve-est" class="btn btn-accent">Confirm & Allocate Sprint Backlog</button>
                     </div>
                 </section>
 
-                <!-- Screen 5: Sprint Board & PDF Download -->
+                <!-- Screen 6: Sprint Backlog Board -->
                 <section id="screen-backlog" class="screen-view">
                     <div class="section-title-block">
-                        <h2>Sprint Backlog Allocated Task Board</h2>
-                        <p>Engineering tasks are allocated to developers based on task difficulty, capacity limits, and skill alignment checked by the automated Critic Node.</p>
+                        <h2>Sprint Backlog Task Board Allocation</h2>
+                        <p>Review engineering tasks allocated to developers based on task details, capacity limits, and skill alignment.</p>
                     </div>
-                    
+
                     <div class="kanban-outer">
                         <div class="kanban-column">
-                            <h3>Sprint Backlog</h3>
+                            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(15, 23, 42, 0.1); padding-bottom: 8px; margin-bottom: 16px;">
+                                <h3 style="margin: 0; color: var(--text-primary);">Sprint Backlog Tasks</h3>
+                                <span class="agent-role-badge tech-badge"><span class="avatar-dot"></span>Tech Lead</span>
+                            </div>
                             <div class="kanban-cards-list" id="sprint-backlog-container">
                                 <!-- Loaded dynamically -->
                             </div>
                         </div>
                     </div>
-                    
+
+                    <div class="action-footer">
+                        <button id="btn-approve-backlog" class="btn btn-accent">Confirm & Run Governance Safety Audit</button>
+                    </div>
+                </section>
+
+                <!-- Screen 7: Compliance Safety Audit & Reports -->
+                <section id="screen-compliance" class="screen-view">
+                    <div class="section-title-block">
+                        <h2>Quality Critic Safety Audit & Final Reports</h2>
+                        <p>Review the automated security, compliance, policy checks and download the compiled sprint planning PDF report.</p>
+                    </div>
+
                     <!-- Compliance Audit checklist -->
-                    <div class="card compliance-audit-card" id="compliance-card">
-                        <h3>Security & Policy Governance Audit</h3>
+                    <div class="card compliance-audit-card" id="compliance-card" style="margin-bottom: 24px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(22, 163, 74, 0.2); padding-bottom: 10px; margin-bottom: 12px;">
+                            <h3 style="margin: 0; color: inherit;">Security & Policy Governance Audit</h3>
+                            <span class="agent-role-badge critic-badge" id="critic-role-badge"><span class="avatar-dot"></span>Quality Critic</span>
+                        </div>
                         <div id="compliance-results-container">
                             <!-- Loaded dynamically from critic_feedback -->
                         </div>
                     </div>
-                    
+
                     <div class="action-footer reports-footer">
                         <div class="pdf-info">
                             <span class="check-icon">✓</span>
@@ -296,12 +420,12 @@
                 </section>
 
             </div>
-            
+
             <!-- Live Thoughts Console -->
             <div id="live-console">
                 <!-- Drag handle region for resizing console drawer -->
                 <div id="console-resize-handle"></div>
-                
+
                 <div class="console-header" id="console-header-toggle">
                     <div class="console-tabs" style="display: flex; gap: 8px; align-items: center;">
                         <span class="console-pulse" style="margin-right: 4px;"></span>
@@ -311,35 +435,56 @@
                     </div>
                     <button id="btn-toggle-console" class="btn-console-toggle">Minimize</button>
                 </div>
-                
+
                 <!-- Performance warning banner -->
-                <div id="perf-warning-banner" style="display: none; background: #fffbeb; border-bottom: 1px solid #fef3c7; border-left: 4px solid var(--color-warning); padding: 8px 16px; align-items: center; justify-content: space-between; gap: 12px; font-size: 11.5px; color: #78350f; font-family: var(--font-body); font-weight: 500;">
-                    <span>⚠️ System latency detected due to high context/session load. Consider manually clearing old sessions to free up VRAM.</span>
+                <div id="perf-warning-banner"
+                    style="display: none; background: #fffbeb; border-bottom: 1px solid #fef3c7; border-left: 4px solid var(--color-warning); padding: 8px 16px; align-items: center; justify-content: space-between; gap: 12px; font-size: 11.5px; color: #78350f; font-family: var(--font-body); font-weight: 500;">
+                    <span>⚠️ System latency detected due to high context/session load. Consider manually clearing old
+                        sessions to free up VRAM.</span>
                 </div>
-                
+
                 <!-- Tab Pane 1: Logs -->
                 <div class="console-body" id="console-logs">
                     <div class="console-log-line system">Console initialized. Awaiting workflow launch...</div>
                 </div>
-                
+
                 <!-- Tab Pane 2: Chat -->
-                <div class="console-body" id="console-chat" style="display: none; flex-direction: column; height: 100%; padding: 12px; gap: 8px;">
-                    <div id="chat-messages" style="flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 8px;">
+                <div class="console-body" id="console-chat"
+                    style="display: none; flex-direction: column; height: 100%; padding: 12px; gap: 8px;">
+                    <div id="chat-messages"
+                        style="flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 8px;">
                         <div class="chat-message agent">
-                            <strong>Agent Consultant:</strong> Hello! Ask me any questions about the Django-Oscar project, files, requirements, or sprint policies. I am fully aware of the workspace structures.
+                            <strong>Agent Consultant:</strong> Hello! Ask me any questions about the Django-Oscar
+                            project, files, requirements, or sprint policies. I am fully aware of the workspace
+                            structures.
                         </div>
                     </div>
-                    <div class="chat-input-bar" style="display: flex; gap: 8px; padding-top: 8px; margin-top: auto; align-items: flex-end;">
-                        <textarea id="chat-input" rows="2" placeholder="Ask about existing features, deadlocks, Stripe configuration... (Press Enter to Send, Shift+Enter for New Line)" style="flex-grow: 1; border-radius: 6px; padding: 8px 12px; font-size: 12px; outline: none; font-family: var(--font-body); resize: none; height: 44px; line-height: 1.4;"></textarea>
-                        <button id="btn-send-chat" class="btn btn-accent btn-sm" style="padding: 10px 18px; height: 44px;">Send</button>
+                    <div class="chat-input-bar"
+                        style="display: flex; gap: 8px; padding-top: 8px; margin-top: auto; align-items: flex-end;">
+                        <textarea id="chat-input" rows="2"
+                            placeholder="Ask about existing features, deadlocks, Stripe configuration... (Press Enter to Send, Shift+Enter for New Line)"
+                            style="flex-grow: 1; border-radius: 6px; padding: 8px 12px; font-size: 12px; outline: none; font-family: var(--font-body); resize: none; height: 44px; line-height: 1.4;"></textarea>
+                        <button id="btn-send-chat" class="btn btn-accent btn-sm"
+                            style="padding: 10px 18px; height: 44px;">Send</button>
                     </div>
                 </div>
             </div>
-            
+
             <!-- Global Processing Loader -->
-            <div id="loader-overlay">
-                <div class="spinner"></div>
-                <p id="loader-text">Analyzing codebase structures...</p>
+            <div id="loader-overlay" class="active">
+                <div class="loader-card"
+                    style="width: 460px; background: rgba(255, 255, 255, 0.95); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); display: flex; flex-direction: column; gap: 20px; backdrop-filter: blur(10px);">
+                    <div class="loader-card-header" style="display: flex; align-items: center; gap: 16px;">
+                        <div class="spinner"></div>
+                        <div>
+                            <h3
+                                style="margin: 0; font-family: var(--font-heading); font-size: 15px; font-weight: 700; color: var(--text-primary); letter-spacing: 0.5px;">
+                                MULTI-AGENT COLLABORATIVE FRAMEWORK</h3>
+                            <p id="loader-text" style="margin: 4px 0 0 0; font-size: 12.5px; color: var(--text-muted);">
+                                Initializing analysis thread...</p>
+                        </div>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
@@ -372,54 +517,84 @@
             <h3>Cancel Analysis Flow</h3>
             <div class="modal-body">
                 <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0;">
-                    You are canceling the active analysis thread. Would you like to keep this session in your history to resume later, or delete it permanently?
+                    You are canceling the active analysis thread. Would you like to keep this session in your history to
+                    resume later, or delete it permanently?
                 </p>
             </div>
             <div class="modal-actions">
                 <button id="btn-cancel-keep" class="btn btn-secondary">Keep in History</button>
-                <button id="btn-cancel-clean" class="btn btn-accent" style="background: var(--color-danger); color: #ffffff;">Delete Permanently</button>
-                <button id="btn-cancel-dismiss" class="btn btn-secondary" style="border: none; background: transparent; color: var(--text-muted);">Go Back</button>
+                <button id="btn-cancel-clean" class="btn btn-accent"
+                    style="background: var(--color-danger); color: #ffffff;">Delete Permanently</button>
+                <button id="btn-cancel-dismiss" class="btn btn-secondary"
+                    style="border: none; background: transparent; color: var(--text-muted);">Go Back</button>
             </div>
         </div>
     </div>
 
     <!-- MCF Workflow Guide Help Modal -->
-    <div id="help-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); z-index: 200; align-items: center; justify-content: center;">
+    <div id="help-modal-overlay"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); z-index: 200; align-items: center; justify-content: center;">
         <div class="modal-card" style="width: 650px; max-height: 85vh; overflow-y: auto; padding: 28px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
-                <h3 style="margin: 0; font-family: var(--font-heading); font-size: 20px; font-weight: 700; color: var(--text-primary);">Multi-Agent Collaborative Framework Guide</h3>
-                <button id="btn-help-close" style="background: none; border: none; font-size: 24px; line-height: 1; color: var(--text-muted); cursor: pointer;">&times;</button>
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
+                <h3
+                    style="margin: 0; font-family: var(--font-heading); font-size: 20px; font-weight: 700; color: var(--text-primary);">
+                    Multi-Agent Collaborative Framework Guide</h3>
+                <button id="btn-help-close"
+                    style="background: none; border: none; font-size: 24px; line-height: 1; color: var(--text-muted); cursor: pointer;">&times;</button>
             </div>
-            <div class="modal-body" style="font-family: var(--font-body); font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; display: flex; flex-direction: column; gap: 16px;">
-                <p>Welcome to the <strong>Multi-Agent Collaborative Framework (MCF)</strong>. This framework automates your pre-development architectural scan and sprint board planning using specialized AI agents.</p>
-                
-                <h4 style="color: var(--text-primary); font-family: var(--font-heading); font-weight: 600; margin-top: 8px;">The 5 Stages of the Planning Pipeline</h4>
+            <div class="modal-body"
+                style="font-family: var(--font-body); font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; display: flex; flex-direction: column; gap: 16px;">
+                <p>Welcome to the <strong>Multi-Agent Collaborative Framework (MCF)</strong>. This framework automates
+                    your pre-development architectural scan and sprint board planning using specialized AI agents.</p>
+
+                <h4
+                    style="color: var(--text-primary); font-family: var(--font-heading); font-weight: 600; margin-top: 8px;">
+                    The 5 Stages of the Planning Pipeline</h4>
                 <ol style="margin-left: 20px; display: flex; flex-direction: column; gap: 6px;">
-                    <li><strong>Stage 1: Prompt Input:</strong> Provide a feature request or click a simulated production log to diagnose a bug.</li>
-                    <li><strong>Stage 2: Elicitation & Clarification:</strong> If the prompt is too short or duplicates built-in Oscar capabilities, the PM agent asks 1-5 targeted business questions.</li>
-                    <li><strong>Stage 3: Requirements Validation:</strong> Review the extracted requirements list. Add, edit, or delete requirements to customize the plan.</li>
-                    <li><strong>Stage 4: Architectural Analysis & Estimation:</strong> View physical files/tables modified via AST scan, adjust effort metrics sliders, and add risk mitigations.</li>
-                    <li><strong>Stage 5: Backlog Sprint Board:</strong> Check the allocated Kanban backlog and policy audit reports. Download the finalized PDF specification plan.</li>
+                    <li><strong>Stage 1: Prompt Input:</strong> Provide a feature request or click a simulated
+                        production log to diagnose a bug.</li>
+                    <li><strong>Stage 2: Elicitation & Clarification:</strong> If the prompt is too short or duplicates
+                        built-in Oscar capabilities, the PM agent asks 1-5 targeted business questions.</li>
+                    <li><strong>Stage 3: Requirements Validation:</strong> Review the extracted requirements list. Add,
+                        edit, or delete requirements to customize the plan.</li>
+                    <li><strong>Stage 4: Architectural Analysis & Estimation:</strong> View physical files/tables
+                        modified via AST scan, adjust effort metrics sliders, and add risk mitigations.</li>
+                    <li><strong>Stage 5: Backlog Sprint Board:</strong> Check the allocated Kanban backlog and policy
+                        audit reports. Download the finalized PDF specification plan.</li>
                 </ol>
 
-                <h4 style="color: var(--text-primary); font-family: var(--font-heading); font-weight: 600; margin-top: 8px;">Automatic Quality Audits (Critic Node)</h4>
-                <p>When you submit Stage 4, the Quality Critic agent cross-checks the backlogs against strict guidelines:</p>
+                <h4
+                    style="color: var(--text-primary); font-family: var(--font-heading); font-weight: 600; margin-top: 8px;">
+                    Automatic Quality Audits (Critic Node)</h4>
+                <p>When you submit Stage 4, the Quality Critic agent cross-checks the backlogs against strict
+                    guidelines:</p>
                 <ul style="margin-left: 20px; display: flex; flex-direction: column; gap: 6px;">
-                    <li><strong>DB-01 (Database Transactions):</strong> All checkout order placing saves must execute within a `transaction.atomic` safety block.</li>
-                    <li><strong>SEC-01 (ORM Guidelines):</strong> Raw SQL cursor/query executes are prohibited (must use Django ORM models).</li>
-                    <li><strong>RES-01 (Integration Resilience):</strong> External API calls (like Stripe) must set explicit timeouts (max 5s) and retries.</li>
-                    <li><strong>SEC-02 (Secrets Governance):</strong> No secrets/tokens can be hardcoded in model/service scripts.</li>
+                    <li><strong>DB-01 (Database Transactions):</strong> All checkout order placing saves must execute
+                        within a `transaction.atomic` safety block.</li>
+                    <li><strong>SEC-01 (ORM Guidelines):</strong> Raw SQL cursor/query executes are prohibited (must use
+                        Django ORM models).</li>
+                    <li><strong>RES-01 (Integration Resilience):</strong> External API calls (like Stripe) must set
+                        explicit timeouts (max 5s) and retries.</li>
+                    <li><strong>SEC-02 (Secrets Governance):</strong> No secrets/tokens can be hardcoded in
+                        model/service scripts.</li>
                 </ul>
-                <p style="background: #f0fdf4; border-left: 4px solid var(--color-success); padding: 10px 14px; border-radius: 6px; color: #166534; font-size: 13px;">
-                    <strong>Self-Correction Loops:</strong> If a policy checks fails, the Critic rejects the plan and routes the session back to Stage 3. Review the red warning alert at the top of Stage 3, apply the recommended adjustments (e.g. adding a requirement wrapping orders in transaction.atomic), and re-submit.
+                <p
+                    style="background: #f0fdf4; border-left: 4px solid var(--color-success); padding: 10px 14px; border-radius: 6px; color: #166534; font-size: 13px;">
+                    <strong>Self-Correction Loops:</strong> If a policy checks fails, the Critic rejects the plan and
+                    routes the session back to Stage 3. Review the red warning alert at the top of Stage 3, apply the
+                    recommended adjustments (e.g. adding a requirement wrapping orders in transaction.atomic), and
+                    re-submit.
                 </p>
             </div>
-            <div style="display: flex; justify-content: flex-end; margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+            <div
+                style="display: flex; justify-content: flex-end; margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 12px;">
                 <button id="btn-help-close-footer" class="btn btn-accent">Close Guide</button>
             </div>
         </div>
     </div>
 
-    <script src="/static/app.js?v=1.2"></script>
+    <script src="/static/app.js?v=1.4"></script>
 </body>
+
 </html>

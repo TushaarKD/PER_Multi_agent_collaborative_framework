@@ -3,6 +3,8 @@ let activeTaskId = null;
 let currentStatus = "IDLE";
 let stateData = null;
 let pollingInterval = null;
+let lastStatus = null;
+let lastLogsJsonStr = "";
 
 // Wizard active step tracking
 let sessionActiveStep = 1;
@@ -31,8 +33,10 @@ const btnCancelDismiss = document.getElementById("btn-cancel-dismiss");
 const screenPrompt = document.getElementById("screen-prompt");
 const screenClarify = document.getElementById("screen-clarify");
 const screenRequirements = document.getElementById("screen-requirements");
+const screenImpact = document.getElementById("screen-impact");
 const screenEstimation = document.getElementById("screen-estimation");
 const screenBacklog = document.getElementById("screen-backlog");
+const screenCompliance = document.getElementById("screen-compliance");
 
 // Forms & Inputs
 const inputPrompt = document.getElementById("input-prompt");
@@ -62,14 +66,74 @@ const btnModalCancel = document.getElementById("btn-modal-cancel");
 const btnModalSave = document.getElementById("btn-modal-save");
 
 // Event Initialization
-document.addEventListener("DOMContentLoaded", () => {
-    loadSessionHistory();
+async function initApp() {
+    showLoader("Loading MCF workspace...");
     setupEventListeners();
     initConsoleResizer();
-});
+    
+    const sessions = await loadSessionHistory();
+    await restoreSessionOnLoad(sessions);
+}
+
+async function restoreSessionOnLoad(sessions) {
+    if (!sessions || sessions.length === 0) {
+        hideLoader();
+        return;
+    }
+    
+    // 1. Check if any session is currently PROCESSING
+    const processingSession = sessions.find(s => s.status === "PROCESSING");
+    if (processingSession) {
+        await selectSession(processingSession.task_id);
+        return;
+    }
+    
+    // 2. Otherwise check localStorage for saved active task ID
+    const savedTaskId = localStorage.getItem("mcf_active_task_id");
+    if (savedTaskId) {
+        const exists = sessions.some(s => s.task_id === savedTaskId);
+        if (exists) {
+            await selectSession(savedTaskId);
+            return;
+        } else {
+            localStorage.removeItem("mcf_active_task_id");
+        }
+    }
+    
+    // 3. If nothing to restore, hide the startup loader
+    hideLoader();
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initApp);
+} else {
+    initApp();
+}
 
 // Setup Click Listeners
 function setupEventListeners() {
+    // Session ID copy functionality
+    const activeTaskIdEl = document.getElementById("active-task-id");
+    const btnCopySession = document.getElementById("btn-copy-session");
+    const copyToast = document.getElementById("copy-toast");
+    const performCopy = (e) => {
+        if (e) e.stopPropagation();
+        if (activeTaskId && activeTaskId !== "None") {
+            navigator.clipboard.writeText(activeTaskId).then(() => {
+                if (copyToast) {
+                    copyToast.style.display = "inline-block";
+                    setTimeout(() => {
+                        copyToast.style.display = "none";
+                    }, 1500);
+                }
+            }).catch(err => {
+                console.error("Could not copy Session ID: ", err);
+            });
+        }
+    };
+    if (activeTaskIdEl) activeTaskIdEl.addEventListener("click", performCopy);
+    if (btnCopySession) btnCopySession.addEventListener("click", performCopy);
+
     // Submit prompt
     btnSubmitPrompt.addEventListener("click", () => {
         const text = inputPrompt.value.trim();
@@ -101,6 +165,9 @@ function setupEventListeners() {
     document.getElementById("btn-add-non-func").addEventListener("click", () => openAddModal("non-func"));
     document.getElementById("btn-approve-req").addEventListener("click", approveRequirements);
 
+    // Impact screen approval
+    document.getElementById("btn-approve-impact").addEventListener("click", approveImpact);
+
     // Sliders listeners
     slideOpt.addEventListener("input", (e) => valOpt.textContent = `${e.target.value} hrs`);
     slideExp.addEventListener("input", (e) => valExp.textContent = `${e.target.value} hrs`);
@@ -109,6 +176,9 @@ function setupEventListeners() {
     // CRUD button for risks
     document.getElementById("btn-add-risk").addEventListener("click", () => openAddModal("risk"));
     document.getElementById("btn-approve-est").addEventListener("click", approveEstimations);
+
+    // Backlog approval
+    document.getElementById("btn-approve-backlog").addEventListener("click", approveBacklog);
     
     // PDF download action
     document.getElementById("btn-download-pdf").addEventListener("click", () => {
@@ -316,7 +386,7 @@ async function loadSessionHistory() {
         
         if (sessions.length === 0) {
             sidebarHistoryList.innerHTML = `<li class="loading-placeholder">No history sessions found.</li>`;
-            return;
+            return [];
         }
 
         sessions.forEach(sess => {
@@ -324,15 +394,24 @@ async function loadSessionHistory() {
             li.setAttribute("data-id", sess.task_id);
             if (activeTaskId === sess.task_id) li.classList.add("active");
             
-            // Format time nicely
-            const dateStr = new Date(sess.timestamp).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+            // Format time nicely & defensively
+            let dateStr = "Unknown Date";
+            if (sess.timestamp) {
+                const parsedDate = new Date(sess.timestamp);
+                if (!isNaN(parsedDate.getTime())) {
+                    dateStr = parsedDate.toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+                }
+            }
+            
+            const statusClass = sess.status ? sess.status.toLowerCase() : "idle";
+            const statusText = sess.status ? sess.status.replace("_", " ") : "Idle";
             
             li.innerHTML = `
                 <div class="history-item-content" style="flex-grow: 1; min-width: 0; text-align: left;">
                     <div class="history-item-desc" style="font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px;">${sess.client_request}</div>
                     <div class="history-item-meta" style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted);">
                         <span>${dateStr}</span>
-                        <span class="badge ${sess.status.toLowerCase()}">${sess.status}</span>
+                        <span class="badge ${statusClass}">${statusText}</span>
                     </div>
                 </div>
                 <button class="btn-delete-session" title="Delete Session" style="flex-shrink: 0;">&times;</button>
@@ -352,8 +431,10 @@ async function loadSessionHistory() {
             
             sidebarHistoryList.appendChild(li);
         });
+        return sessions;
     } catch (e) {
         console.error("Error loading session history", e);
+        return [];
     }
 }
 
@@ -380,22 +461,34 @@ async function deleteSessionPermanently(taskId) {
     }
 }
 
+// UUID Generator for client-side task tracking
+function generateUUID() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+        var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+    });
+}
+
 // Start Prompt Analysis
 async function startAnalysis(promptText) {
-    showLoader("Initializing analysis thread...");
+    activeTaskId = generateUUID();
+    activeTaskIdDisplay.textContent = activeTaskId;
+    localStorage.setItem("mcf_active_task_id", activeTaskId); // Save to localStorage
+    showLoader("Thinking...");
+    startPolling();
     try {
         const res = await fetch("/analyze", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ client_request: promptText })
+            body: JSON.stringify({ 
+                client_request: promptText,
+                task_id: activeTaskId
+            })
         });
         const data = await res.json();
-        activeTaskId = data.task_id;
-        activeTaskIdDisplay.textContent = activeTaskId;
-        
         loadSessionHistory();
-        startPolling();
     } catch (e) {
+        stopPolling();
         hideLoader();
         alert("Failed to start analysis: " + e.message);
     }
@@ -403,15 +496,16 @@ async function startAnalysis(promptText) {
 
 // Submit Elicitation Answers
 async function submitClarification(responses) {
-    showLoader("Submitting answers & refining scope...");
+    showLoader("Thinking...");
+    startPolling();
     try {
         const res = await fetch(`/analyze/${activeTaskId}/clarify`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ responses: responses })
         });
-        startPolling();
     } catch (e) {
+        stopPolling();
         hideLoader();
         alert("Failed to submit clarification answers: " + e.message);
     }
@@ -419,23 +513,42 @@ async function submitClarification(responses) {
 
 // Submit approved requirements
 async function approveRequirements() {
-    showLoader("Analyzing system files AST & RAG...");
+    showLoader("Thinking...");
+    startPolling();
     try {
         const res = await fetch(`/analyze/${activeTaskId}/approve-req`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ requirements: stateData.requirements })
         });
-        startPolling();
     } catch (e) {
+        stopPolling();
         hideLoader();
         alert("Failed to approve requirements: " + e.message);
     }
 }
 
+// Submit approved impact analysis
+async function approveImpact() {
+    showLoader("Thinking...");
+    startPolling();
+    try {
+        const res = await fetch(`/analyze/${activeTaskId}/approve-impact`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ impact_analysis: stateData.impact_analysis })
+        });
+    } catch (e) {
+        stopPolling();
+        hideLoader();
+        alert("Failed to approve codebase impact: " + e.message);
+    }
+}
+
 // Submit approved estimations
 async function approveEstimations() {
-    showLoader("Allocating sprint backlogs and QA auditing...");
+    showLoader("Thinking...");
+    startPolling();
     
     // Aggregate sliders and risks from UI
     const updatedEstimation = {
@@ -452,17 +565,37 @@ async function approveEstimations() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ estimation: updatedEstimation })
         });
-        startPolling();
     } catch (e) {
+        stopPolling();
         hideLoader();
         alert("Failed to approve estimations: " + e.message);
     }
 }
 
+// Submit approved backlog and trigger safety audit
+async function approveBacklog() {
+    showLoader("Thinking...");
+    startPolling();
+    try {
+        const res = await fetch(`/analyze/${activeTaskId}/approve-backlog`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sprint_backlog: stateData.sprint_backlog })
+        });
+    } catch (e) {
+        stopPolling();
+        hideLoader();
+        alert("Failed to approve sprint backlog: " + e.message);
+    }
+}
+
 // Select a session from the history list sidebar
-function selectSession(taskId) {
+async function selectSession(taskId) {
     activeTaskId = taskId;
     activeTaskIdDisplay.textContent = activeTaskId;
+    localStorage.setItem("mcf_active_task_id", taskId); // Save to localStorage
+    lastStatus = null;
+    lastLogsJsonStr = "";
     
     // Highlight list
     document.querySelectorAll("#history-list li").forEach(li => {
@@ -475,7 +608,7 @@ function selectSession(taskId) {
     
     stopPolling();
     showLoader("Loading session state...");
-    pollStatusOnce();
+    await pollStatusOnce();
 }
 
 // ----------------------------------------------------
@@ -499,9 +632,14 @@ async function pollStatusOnce() {
     try {
         const res = await fetch(`/analyze/${activeTaskId}/status`);
         if (res.status === 404) {
+            // Gracefully ignore 404 errors during the first 5 seconds of the request (hydration latency)
+            if (loaderStartTime && (Date.now() - loaderStartTime < 5000)) {
+                return;
+            }
             stopPolling();
             hideLoader();
             alert("Active task session not found on server.");
+            localStorage.removeItem("mcf_active_task_id");
             return;
         }
         const data = await res.json();
@@ -515,13 +653,35 @@ async function pollStatusOnce() {
 // UI Render Layer
 // ----------------------------------------------------
 
+function getCleanStatusText(status) {
+    if (status === "IDLE") return "Idle";
+    if (status === "COMPLETED") return "Completed";
+    if (status === "AWAITING_CLARIFICATION") return "Awaiting Clarification";
+    if (status === "AWAITING_REQ_APPROVAL") return "Awaiting Requirements Approval";
+    if (status === "AWAITING_EST_APPROVAL") return "Awaiting Estimation Approval";
+    if (status === "CORRECTION_LOOP") return "Correction Loop Active";
+    if (status === "PROCESSING") return "Processing";
+    return status.replace("_", " ");
+}
+
 function renderState(apiResponse) {
+    const statusChanged = (apiResponse.status !== lastStatus);
+    console.log(`[Status Poll] API status: ${apiResponse.status} | Last status: ${lastStatus} | changed: ${statusChanged}`);
+    lastStatus = apiResponse.status;
+
     currentStatus = apiResponse.status;
     stateData = apiResponse.state_data;
+    const logsData = stateData ? (stateData.agent_logs || []) : [];
     
-    // Set Badge status styling classes
-    statusBadge.textContent = currentStatus.replace("_", " ");
+    // Set Badge status styling classes and clean state text
+    statusBadge.textContent = getCleanStatusText(currentStatus);
     statusBadge.className = `badge ${currentStatus.toLowerCase()}`;
+    
+    // Sync dynamic loader thinking state
+    updateLoaderTimeline(currentStatus, logsData);
+    
+    // Render correction loop Bezier line dynamically
+    drawCorrectionLoopLine();
     
     // Toggle Cancel Analysis button visibility
     if (activeTaskId) {
@@ -531,14 +691,23 @@ function renderState(apiResponse) {
     }
     
     // Determine the workflow step index
-    let stepIndex = 1;
+    let stepIndex = sessionActiveStep;
     if (currentStatus === "AWAITING_CLARIFICATION") stepIndex = 2;
     else if (currentStatus === "AWAITING_REQ_APPROVAL") stepIndex = 3;
-    else if (currentStatus === "AWAITING_EST_APPROVAL") stepIndex = 4;
-    else if (currentStatus === "COMPLETED") stepIndex = 5;
+    else if (currentStatus === "AWAITING_IMPACT_APPROVAL") stepIndex = 4;
+    else if (currentStatus === "AWAITING_EST_APPROVAL") stepIndex = 5;
+    else if (currentStatus === "AWAITING_BACKLOG_APPROVAL") stepIndex = 6;
+    else if (currentStatus === "COMPLETED" || currentStatus === "CORRECTION_LOOP") stepIndex = 7;
 
     // Check loader visibility: If we are not processing, hide the loading screen overlay
-    if (currentStatus !== "PROCESSING") {
+    if (currentStatus === "PROCESSING") {
+        if (!loaderOverlay.classList.contains("active")) {
+            showLoader("Thinking...");
+        }
+        if (!pollingInterval) {
+            startPolling();
+        }
+    } else {
         hideLoader();
         stopPolling();
     }
@@ -569,21 +738,29 @@ function renderState(apiResponse) {
     }
 
     sessionActiveStep = stepIndex;
-    currentlyViewingStep = stepIndex;
     
-    loadSessionHistory(); // Refresh history list badge states
+    if (statusChanged) {
+        loadSessionHistory(); // Refresh history list badge states
+    }
     
     // Navigate to the current active stage view
-    navigateToStage(currentlyViewingStep);
+    if (currentStatus !== "PROCESSING") {
+        currentlyViewingStep = stepIndex;
+        navigateToStage(currentlyViewingStep);
+    }
     
-    // Render console logs & chat messages
-    const logsData = stateData ? (stateData.agent_logs || []) : [];
-    renderConsoleLogs(logsData);
-    renderChatMessages(logsData);
+    // Render console logs & chat messages only if log data has changed
+    const logsJsonStr = JSON.stringify(logsData);
+    if (logsJsonStr !== lastLogsJsonStr) {
+        lastLogsJsonStr = logsJsonStr;
+        renderConsoleLogs(logsData);
+        renderChatMessages(logsData);
+    }
 
     // Render compliance details if available (Screen 5)
     const complianceCard = document.getElementById("compliance-card");
     const complianceContainer = document.getElementById("compliance-results-container");
+    const criticBadge = document.getElementById("critic-role-badge");
     
     if (complianceCard && complianceContainer && stateData) {
         if (stateData.critic_passed || stateData.critic_feedback) {
@@ -599,6 +776,14 @@ function renderState(apiResponse) {
                 formattedHtml = `<ul>${formattedHtml}</ul>`;
             }
             complianceContainer.innerHTML = formattedHtml || "No audit feedback provided.";
+            
+            if (criticBadge) {
+                if (stateData.critic_passed) {
+                    criticBadge.className = "agent-role-badge critic-badge passed";
+                } else {
+                    criticBadge.className = "agent-role-badge critic-badge";
+                }
+            }
         } else {
             complianceCard.style.display = "none";
         }
@@ -634,8 +819,10 @@ function getScreenElForStep(stepNum) {
     if (stepNum === 1) return screenPrompt;
     if (stepNum === 2) return screenClarify;
     if (stepNum === 3) return screenRequirements;
-    if (stepNum === 4) return screenEstimation;
-    if (stepNum === 5) return screenBacklog;
+    if (stepNum === 4) return screenImpact;
+    if (stepNum === 5) return screenEstimation;
+    if (stepNum === 6) return screenBacklog;
+    if (stepNum === 7) return screenCompliance;
     return null;
 }
 
@@ -675,8 +862,10 @@ function navigateToStage(stepNum) {
         1: "Prompt Box",
         2: "Clarification Board",
         3: "Requirement Board",
-        4: "Estimation Dashboard",
-        5: "Sprint Board"
+        4: "Code Impact Screen",
+        5: "Estimation Screen",
+        6: "Sprint Backlog Board",
+        7: "Compliance Audit Screen"
     };
 
     if (stepNum < sessionActiveStep) {
@@ -712,9 +901,13 @@ function navigateToStage(stepNum) {
     } else if (stepNum === 3) {
         renderRequirementsTables();
     } else if (stepNum === 4) {
-        renderEstimationControls();
+        renderImpactScreen();
     } else if (stepNum === 5) {
+        renderEstimationControls();
+    } else if (stepNum === 6) {
         renderSprintBacklog();
+    } else if (stepNum === 7) {
+        renderComplianceScreen();
     }
     
     updateWizardProgressBarHighlight(stepNum);
@@ -826,23 +1019,13 @@ function renderRequirementsTables() {
     }
 }
 
-// Render Step 4: Slider control hours & Risks
-function renderEstimationControls() {
-    const est = stateData.estimation || {};
-    
-    // Update sliders and limits
-    slideOpt.value = est.optimistic_hours || 0;
-    slideExp.value = est.expected_hours || 0;
-    slidePess.value = est.pessimistic_hours || 0;
-    
-    valOpt.textContent = `${slideOpt.value} hrs`;
-    valExp.textContent = `${slideExp.value} hrs`;
-    valPess.textContent = `${slidePess.value} hrs`;
-    
-    // File impact maps
+// Render Step 4: System Architect codebase impact
+function renderImpactScreen() {
     const impact = stateData.impact_analysis || {};
     const impactFiles = document.getElementById("impact-files-container");
     const impactTables = document.getElementById("impact-tables-container");
+    
+    if (!impactFiles || !impactTables) return;
     
     impactFiles.innerHTML = "";
     impactTables.innerHTML = "";
@@ -877,9 +1060,24 @@ function renderEstimationControls() {
             impactTables.innerHTML += `<div class="impact-badge font-mono">${t}</div>`;
         });
     }
+}
 
+// Render Step 5: Slider control hours & Risks
+function renderEstimationControls() {
+    const est = stateData.estimation || {};
+    
+    // Update sliders and limits
+    slideOpt.value = est.optimistic_hours || 0;
+    slideExp.value = est.expected_hours || 0;
+    slidePess.value = est.pessimistic_hours || 0;
+    
+    valOpt.textContent = `${slideOpt.value} hrs`;
+    valExp.textContent = `${slideExp.value} hrs`;
+    valPess.textContent = `${slidePess.value} hrs`;
+    
     // Render risk register cards
     const risksContainer = document.getElementById("risks-container");
+    if (!risksContainer) return;
     risksContainer.innerHTML = "";
     
     const risks = est.risk_register || [];
@@ -907,14 +1105,15 @@ function renderEstimationControls() {
     }
 }
 
-// Render Step 5: Kanban board backlog lists
+// Render Step 6: Sprint Backlog Board
 function renderSprintBacklog() {
     const sprintContainer = document.getElementById("sprint-backlog-container");
+    if (!sprintContainer) return;
     sprintContainer.innerHTML = "";
     
     const backlog = stateData.sprint_backlog || [];
     if (backlog.length === 0) {
-        sprintContainer.innerHTML = `<div class="loading-placeholder">No tasks allocated in backlog. Check QA comments.</div>`;
+        sprintContainer.innerHTML = `<div class="loading-placeholder">No tasks allocated in backlog.</div>`;
     } else {
         backlog.forEach(task => {
             const card = document.createElement("div");
@@ -931,6 +1130,42 @@ function renderSprintBacklog() {
             `;
             sprintContainer.appendChild(card);
         });
+    }
+}
+
+// Render Step 7: Compliance Safety Audit & Reports
+function renderComplianceScreen() {
+    const complianceCard = document.getElementById("compliance-card");
+    const complianceContainer = document.getElementById("compliance-results-container");
+    const criticBadge = document.getElementById("critic-role-badge");
+    
+    if (complianceCard && complianceContainer && stateData) {
+        if (stateData.critic_passed || stateData.critic_feedback) {
+            complianceCard.style.display = "block";
+            const feedbackText = stateData.critic_feedback || "";
+            let formattedHtml = feedbackText
+                .replace(/### (.*)/g, '<h4>$1</h4>')
+                .replace(/- \*\*\[PASS\] (.*?)\*\*: (.*)/g, '<li><span style="color:#10b981;font-weight:bold;margin-right:6px;">✓</span> <strong>$1</strong>: $2</li>')
+                .replace(/- \*\*\[FAIL\] (.*?)\*\*: (.*)/g, '<li><span style="color:#ef4444;font-weight:bold;margin-right:6px;">✗</span> <strong>$1</strong>: $2</li>')
+                .replace(/\n/g, '<br>');
+                
+            if (formattedHtml.includes("<li>")) {
+                formattedHtml = `<ul>${formattedHtml}</ul>`;
+            }
+            complianceContainer.innerHTML = formattedHtml || "No audit feedback provided.";
+            
+            if (criticBadge) {
+                if (stateData.critic_passed) {
+                    criticBadge.className = "agent-role-badge critic-badge passed";
+                } else {
+                    criticBadge.className = "agent-role-badge critic-badge";
+                }
+            }
+        } else {
+            complianceCard.style.display = "none";
+        }
+    } else if (complianceCard) {
+        complianceCard.style.display = "none";
     }
 }
 
@@ -1076,7 +1311,10 @@ window.deleteRisk = function(index) {
 // UI Navigation Helpers
 // ----------------------------------------------------
 
+let loaderStartTime = null;
+
 function showLoader(text) {
+    loaderStartTime = Date.now();
     loaderText.textContent = text;
     loaderOverlay.classList.add("active");
 }
@@ -1090,6 +1328,7 @@ function resetWorkspace() {
     currentStatus = "IDLE";
     stateData = null;
     stopPolling();
+    localStorage.removeItem("mcf_active_task_id"); // Clear localStorage
     
     activeTaskIdDisplay.textContent = "None";
     statusBadge.textContent = "Idle";
@@ -1309,4 +1548,75 @@ function initConsoleResizer() {
     }
 
     handle.addEventListener("mousedown", onMouseDown);
+}
+
+// ==========================================================================
+// MCF UI/UX Enhancement Helper Functions
+// ==========================================================================
+
+function drawCorrectionLoopLine() {
+    const svg = document.getElementById("correction-loop-line");
+    const path = document.getElementById("loop-path");
+    const step3 = document.getElementById("wizard-step-3");
+    const step7 = document.getElementById("wizard-step-7");
+    const pipeline = document.querySelector(".wizard-pipeline-container");
+    
+    if (svg && path && step3 && step7 && pipeline) {
+        if (currentStatus === "CORRECTION_LOOP") {
+            svg.style.display = "block";
+            
+            // Get positions relative to pipeline container
+            const pipelineRect = pipeline.getBoundingClientRect();
+            const rect3 = step3.getBoundingClientRect();
+            const rect7 = step7.getBoundingClientRect();
+            
+            // Calculate coordinates relative to pipeline top-left
+            const x3 = (rect3.left + rect3.right) / 2 - pipelineRect.left;
+            const y3 = rect3.bottom - pipelineRect.top + 6; // adjust slight offset to curve perfectly under step nodes
+            
+            const x7 = (rect7.left + rect7.right) / 2 - pipelineRect.left;
+            const y7 = rect7.bottom - pipelineRect.top + 6;
+            
+            // Draw a nice curved line looping below the progress bar
+            const curveHeight = 35; // How deep the loop curves under
+            const pathData = `M ${x7},${y7} C ${x7},${y7 + curveHeight} ${x3},${y3 + curveHeight} ${x3},${y3}`;
+            
+            path.setAttribute("d", pathData);
+        } else {
+            svg.style.display = "none";
+        }
+    }
+}
+
+// Add window resize listener to keep loop line synchronized
+window.addEventListener("resize", drawCorrectionLoopLine);
+
+function getActiveAgentString(logs) {
+    let activeAgent = "Product Manager Agent"; // Default starting node
+    if (logs && logs.length > 0) {
+        for (let i = logs.length - 1; i >= 0; i--) {
+            const log = logs[i];
+            if (log.startsWith("System Architect: Scanning") || log.startsWith("System Architect: Performing") || log.startsWith("System Architect: Code impact")) {
+                return "System Architect Agent";
+            }
+            if (log.startsWith("Delivery Lead: Retrieval") || log.startsWith("Delivery Lead: Calculating") || log.startsWith("Delivery Lead: Effort and Risk")) {
+                return "Delivery Lead Agent";
+            }
+            if (log.startsWith("Tech Lead: Fetching") || log.startsWith("Tech Lead: Deconstructing") || log.startsWith("Tech Lead: Backlog construction")) {
+                return "Tech Lead Agent";
+            }
+            if (log.startsWith("Quality Critic: Running") || log.startsWith("Quality Critic: Compliance audit") || log.startsWith("Quality Critic: Rerouting")) {
+                return "Quality Critic Agent";
+            }
+            if (log.startsWith("Product Manager: Analyzing") || log.startsWith("Product Manager: Incorporating") || log.startsWith("Product Manager: PM Agent")) {
+                return "Product Manager Agent";
+            }
+        }
+    }
+    return activeAgent;
+}
+
+function updateLoaderTimeline(status, logs) {
+    if (status !== "PROCESSING") return;
+    loaderText.textContent = "Thinking...";
 }

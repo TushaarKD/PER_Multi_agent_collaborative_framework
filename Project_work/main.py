@@ -40,7 +40,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from graph import compiled_graph
 from report_builder import ProjectReportPDF
 from db_manager import save_session, get_session, list_sessions, delete_session
-from agents import chat_agent_query
+from agents import chat_agent_query, LAST_QUERY_LATENCY
 
 app = FastAPI(
     title="Multi-Agent Enterprise Software Analysis API",
@@ -58,6 +58,7 @@ os.makedirs(REPORTS_DIR, exist_ok=True)
 
 class AnalyzeRequest(BaseModel):
     client_request: str
+    task_id: Optional[str] = None
 
 class ClarifyRequest(BaseModel):
     responses: List[str]
@@ -65,8 +66,14 @@ class ClarifyRequest(BaseModel):
 class ApproveReqRequest(BaseModel):
     requirements: Dict[str, Any]
 
+class ApproveImpactRequest(BaseModel):
+    impact_analysis: Dict[str, Any]
+
 class ApproveEstRequest(BaseModel):
     estimation: Dict[str, Any]
+
+class ApproveBacklogRequest(BaseModel):
+    sprint_backlog: List[Dict[str, Any]]
 
 class ChatRequest(BaseModel):
     message: str
@@ -110,7 +117,7 @@ def remove_session(task_id: str):
 
 @app.post("/analyze", summary="Starts a new analysis thread from a client request.")
 def start_analysis(payload: AnalyzeRequest):
-    task_id = str(uuid.uuid4())
+    task_id = payload.task_id or str(uuid.uuid4())
     config = {"configurable": {"thread_id": task_id}}
     
     initial_state = {
@@ -176,7 +183,10 @@ def submit_clarification(task_id: str, payload: ClarifyRequest):
     logs.append(clarification_log)
     
     # Update graph state with responses. We do not modify is_vague so the conditional edge routes back to requirements_node.
-    compiled_graph.update_state(config, {"clarification_logs": logs}, as_node="requirements_node")
+    compiled_graph.update_state(config, {
+        "clarification_logs": logs,
+        "next_action": "processing"
+    }, as_node="requirements_node")
     
     try:
         # Resume graph execution
@@ -208,7 +218,8 @@ def approve_requirements(task_id: str, payload: ApproveReqRequest):
         "requirements": payload.requirements,
         "user_requirements": payload.requirements,
         "critic_passed": False,
-        "critic_feedback": ""
+        "critic_feedback": "",
+        "next_action": "processing"
     }, as_node="requirements_node")
     
     try:
@@ -225,7 +236,37 @@ def approve_requirements(task_id: str, payload: ApproveReqRequest):
     except Exception as e:
         app_logger.exception(f"Graph resume failed during approve_requirements for task {task_id}")
         raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
-@app.post("/analyze/{task_id}/approve-est", summary="Approves/edits estimates, resumes task breakdown and compilation.")
+@app.post("/analyze/{task_id}/approve-impact", summary="Approves/edits code impact, resumes effort estimation analysis.")
+def approve_impact(task_id: str, payload: ApproveImpactRequest):
+    config = {"configurable": {"thread_id": task_id}}
+    state = get_or_hydrate_state(task_id)
+    
+    if not state:
+        raise HTTPException(status_code=404, detail="Task thread not found")
+        
+    # Update the impact analysis in the state
+    compiled_graph.update_state(config, {
+        "impact_analysis": payload.impact_analysis,
+        "next_action": "processing"
+    }, as_node="impact_node")
+    
+    try:
+        # Resume graph to process estimation, stopping at Breakpoint 3
+        app_logger.info(f"Resuming Thread {task_id} after Impact approval")
+        compiled_graph.invoke(None, config)
+        
+        current_state = compiled_graph.get_state(config).values
+        res_payload = format_api_response(task_id, current_state)
+        # Update session state in SQLite
+        save_session(task_id, current_state.get("client_request", ""), res_payload["status"], current_state)
+        return res_payload
+        
+    except Exception as e:
+        app_logger.exception(f"Graph resume failed during approve_impact for task {task_id}")
+        raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
+
+
+@app.post("/analyze/{task_id}/approve-est", summary="Approves/edits estimates, resumes task breakdown.")
 def approve_estimates(task_id: str, payload: ApproveEstRequest):
     config = {"configurable": {"thread_id": task_id}}
     state = get_or_hydrate_state(task_id)
@@ -236,12 +277,43 @@ def approve_estimates(task_id: str, payload: ApproveEstRequest):
     # Update the estimates in the state (both current estimation and master user estimation)
     compiled_graph.update_state(config, {
         "estimation": payload.estimation,
-        "user_estimation": payload.estimation
+        "user_estimation": payload.estimation,
+        "next_action": "processing"
     }, as_node="estimation_node")
     
     try:
-        # Resume graph to run task breakdown and quality critic validation
+        # Resume graph to run task breakdown, stopping at Breakpoint 4
         app_logger.info(f"Resuming Thread {task_id} after Estimates approval")
+        compiled_graph.invoke(None, config)
+        
+        current_state = compiled_graph.get_state(config).values
+        res_payload = format_api_response(task_id, current_state)
+        # Update session state in SQLite
+        save_session(task_id, current_state.get("client_request", ""), res_payload["status"], current_state)
+        return res_payload
+        
+    except Exception as e:
+        app_logger.exception(f"Graph resume failed during approve_estimates for task {task_id}")
+        raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
+
+
+@app.post("/analyze/{task_id}/approve-backlog", summary="Approves/edits backlog, resumes quality critic validation.")
+def approve_backlog(task_id: str, payload: ApproveBacklogRequest):
+    config = {"configurable": {"thread_id": task_id}}
+    state = get_or_hydrate_state(task_id)
+    
+    if not state:
+        raise HTTPException(status_code=404, detail="Task thread not found")
+        
+    # Update the sprint backlog in the state
+    compiled_graph.update_state(config, {
+        "sprint_backlog": payload.sprint_backlog,
+        "next_action": "processing"
+    }, as_node="task_breakdown_node")
+    
+    try:
+        # Resume graph to run quality critic safety audit
+        app_logger.info(f"Resuming Thread {task_id} after Backlog approval")
         compiled_graph.invoke(None, config)
         
         current_state = compiled_graph.get_state(config).values
@@ -266,7 +338,7 @@ def approve_estimates(task_id: str, payload: ApproveEstRequest):
         return res_payload
         
     except Exception as e:
-        app_logger.exception(f"Graph resume failed during approve_estimates for task {task_id}")
+        app_logger.exception(f"Graph resume failed during approve_backlog for task {task_id}")
         raise HTTPException(status_code=500, detail=f"Graph resume failed: {str(e)}")
 
 
@@ -380,9 +452,15 @@ def format_api_response(task_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
     elif next_action == "wait_for_req_approval":
         status = "AWAITING_REQ_APPROVAL"
         next_step = "Approve or edit functional requirements list to trigger code analysis."
+    elif next_action == "wait_for_impact_approval":
+        status = "AWAITING_IMPACT_APPROVAL"
+        next_step = "Approve or edit code impact analysis to trigger effort estimates."
     elif next_action == "wait_for_est_approval":
         status = "AWAITING_EST_APPROVAL"
-        next_step = "Approve or edit effort estimates and risk Mitigations to trigger task allocation."
+        next_step = "Approve or edit effort estimates and risk mitigations to trigger task allocation."
+    elif next_action == "wait_for_backlog_approval":
+        status = "AWAITING_BACKLOG_APPROVAL"
+        next_step = "Approve or edit sprint backlog to trigger safety audit."
     elif next_action == "complete":
         status = "COMPLETED"
         next_step = "PDF report successfully built. Trigger download endpoint."
@@ -400,6 +478,7 @@ def format_api_response(task_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
         "status": status,
         "next_step": next_step,
         "performance_warning": performance_warning,
+        "llm_latency": LAST_QUERY_LATENCY,
         "state_data": {
             "client_request": state.get("client_request"),
             "vague_reason": state.get("vague_reason", ""),

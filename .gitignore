@@ -36,3 +36,6 @@ Abstract_Viva/
 Project_work/logs/
 Mid_Sem/
 Final_Submission/
+
+# SQLite Database
+Project_work/operational_data/history.db

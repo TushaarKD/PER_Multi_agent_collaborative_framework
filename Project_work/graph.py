@@ -109,7 +109,7 @@ memory = MemorySaver()
 # - after 'estimation_node' to let user modify effort metrics/risks before tasks are built
 compiled_graph = builder.compile(
     checkpointer=memory,
-    interrupt_after=["requirements_node", "estimation_node"]
+    interrupt_after=["requirements_node", "impact_node", "estimation_node", "task_breakdown_node"]
 )
 
 print("LangGraph Multi-Agent Workflow compiled successfully with checkpoint memory support.")

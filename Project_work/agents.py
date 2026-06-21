@@ -4,19 +4,20 @@ import re
 import json
 import logging
 from typing import List, Dict, Any, Optional
-# pyrefly: ignore [missing-import]
+
+
 from dotenv import load_dotenv
 load_dotenv()
 
 logger = logging.getLogger("app")
 
-# pyrefly: ignore [missing-import]
+
 from pydantic import BaseModel, Field
-# pyrefly: ignore [missing-import]
+
 from langchain_ollama import ChatOllama
-# pyrefly: ignore [missing-import]
+
 from langchain_core.prompts import ChatPromptTemplate
-# pyrefly: ignore [missing-import]
+
 from langchain_core.output_parsers import JsonOutputParser
 
 # Import our custom database manager and codebase scanner
@@ -552,6 +553,7 @@ def impact_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
             "database_tables": result.get("database_tables", []),
             "justification": result.get("justification", "")
         },
+        "next_action": "wait_for_impact_approval",
         "agent_logs": logs
     }
 
@@ -752,6 +754,7 @@ def task_breakdown_agent_node(state: Dict[str, Any]) -> Dict[str, Any]:
     
     return {
         "sprint_backlog": sprint_backlog,
+        "next_action": "wait_for_backlog_approval",
         "agent_logs": logs
     }
 
@@ -1072,22 +1075,25 @@ Your job is to answer user questions, help them navigate the boards, explain pol
 3. Refer to specific files, requirement IDs (e.g. REQ-001) or task IDs (e.g. TSK-01) from the state where relevant.
 4. Keep explanation business-friendly but technically precise if queried about code structures.
 5. Avoid `<think>` tags. Do not print thinking traces. Speak directly to the user.
+6. STRICT BOUNDARY CHECK: You must ONLY answer questions directly related to this specific pre-development planning session, its active thread context, requirements, sprint backlog, compliance guidelines, or the scanned codebase. Under no circumstances should you write unrelated scripts, solve general coding/algorithm exercises, or discuss off-topic queries. If the user asks an unrelated or general coding question, you must politely decline and state that you are an MCF pre-development planning assistant and can only help with questions about this specific thread and its codebase.
 """
 
-    messages = [("system", system_prompt)]
+    from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
+
+    messages_list = [SystemMessage(content=system_prompt)]
     # Append history window
     for role, content in trimmed_history:
-        messages.append((role, content))
+        if role == "human":
+            messages_list.append(HumanMessage(content=content))
+        elif role == "ai":
+            messages_list.append(AIMessage(content=content))
     # Append current message
-    messages.append(("human", "{user_message}"))
-    
-    prompt = ChatPromptTemplate.from_messages(messages)
+    messages_list.append(HumanMessage(content=user_message))
     
     try:
         import time
         start_t = time.time()
-        chain = prompt | free_chat_llm
-        res = chain.invoke({"user_message": user_message})
+        res = free_chat_llm.invoke(messages_list)
         
         global LAST_QUERY_LATENCY
         LAST_QUERY_LATENCY = time.time() - start_t

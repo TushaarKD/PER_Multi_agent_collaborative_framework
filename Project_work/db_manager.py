@@ -162,7 +162,7 @@ def get_team_roster() -> list:
     return data.get("team_roster", [])
 
 # SQLite Session History Database Configuration
-HISTORY_DB_PATH = os.path.join(BASE_DIR, "history.db")
+HISTORY_DB_PATH = os.path.join(BASE_DIR, "operational_data", "history.db")
 
 def init_history_db():
     """Initializes the SQLite database for session history persistence."""

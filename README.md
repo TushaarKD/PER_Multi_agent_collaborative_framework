@@ -95,6 +95,16 @@ All planning compilation outputs must conform to the following architectural pol
 ## 5. UI/UX Design & Premium Controls
 
 The frontend dashboard (`Project_work/static/`) has been customized to provide a beautiful, cohesive, and light-editorial look:
+* **Double-Decker Header Layout**:
+  * **Row 1 (Top Bar)**: Displays the active thread session ID (with a click-to-copy shortcut and button), a live status badge showing the current active agent and their sub-task, a cancel button with red highlight, and a system health monitor (pulsing green dot showing local LLM status and query latency).
+  * **Row 2 (Bottom Bar)**: Full-width progress pipeline showing the 5 editorial wizard stages: `1. Enter Request`, `2. Scope Clarification`, `3. Requirements Validation`, `4. Impact & Estimation`, and `5. Sprint Allocation`.
+* **Correction Loop SVG Visualization**: If the Quality Critic rejects a sprint board design, a dynamic curved, dashed red Bezier path is drawn from Stage 5 back to Stage 3 to highlight the self-correcting routing loop route.
+* **Interactive Agent Team Timeline Card**: Replaces the generic loading spinner overlay. While processing transitions in the background, it opens a glassmorphic checklist card mapping the real-time active status of all 5 agents sequentially (Product Manager, System Architect, Delivery Lead, Tech Lead, and Quality Critic).
+* **Agent Role Badges**: Stylized visual tags embedded in every stage card/view representing the responsible agent:
+  * Stage 2: `[Product Manager Agent]` (Blue)
+  * Stage 3: `[Product Manager Agent (Awaiting Approval)]` (Slate Blue)
+  * Stage 4: `[System Architect]` (Purple) for AST codebase analysis, and `[Delivery Lead]` (Orange) for estimations and risk registry.
+  * Stage 5: `[Tech Lead]` (Indigo) for Kanban board developer slots, and `[Quality Critic]` (dynamic green/red) for the security checklist outcome.
 * **Visual Palette (Slate Light Mode)**: Pure white background cards (`#ffffff`) on a soft slate canvas (`#f8fafc`) bounded by clean gray lines (`#e2e8f0`) and charcoal active accents (`#0f172a`).
 * **Wizard Connectors**: Thicker, color-coded connector lines (gray for upcoming steps, royal blue for active, and green for completed) to visualize stage progression clearly.
 * **Read-Only Stage Navigation**: Clicking completed wizard steps (green) opens their boards in **Read-Only Mode** (hiding add/delete/confirm inputs, showing a banner alert) to prevent modifications while browsing historical steps. A `[Return to Current Stage]` button is provided.
