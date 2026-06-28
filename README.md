@@ -171,6 +171,7 @@ python Project_work/db_manager.py
 ### Step 3: Run the FastAPI Web Server
 Start the Uvicorn reload server:
 ```powershell
+.\.venv\Scripts\activate
 uvicorn Project_work.main:app --reload
 ```
 
@@ -180,6 +181,27 @@ Navigate to the web interface in your browser:
 http://127.0.0.1:8000/
 ```
 Swagger interactive API docs are available at `http://127.0.0.1:8000/docs`.
+
+### Step 5: Debugging in VS Code (Full Stack)
+To run and debug the project line-by-line using VS Code:
+1. Open the project folder in VS Code.
+2. Select the Python interpreter for your virtual environment (`.venv`).
+3. Press `F5` or go to the Run and Debug side rail and select one of the following configurations:
+   - **`Debug FastAPI (Uvicorn)`**: Runs the Python backend debugger (starts Uvicorn on **port 8080** to avoid conflicts with a normal run on port 8000).
+   - **`Debug Frontend (Chrome)`**: Attaches a VS Code JS debugger to your Chrome browser targeting `http://127.0.0.1:8080` to step through [app.js](file:///d:/Tushar/BITS/4th_SEM/My_Project/Project_work/static/app.js) directly inside VS Code.
+   - **`Debug Full Stack (Backend + Chrome)`**: Launches both at the same time for unified debugging on **port 8080**.
+4. Set breakpoints in Python files ([main.py](file:///d:/Tushar/BITS/4th_SEM/My_Project/Project_work/main.py) / [agents.py](file:///d:/Tushar/BITS/4th_SEM/My_Project/Project_work/agents.py)) and/or JavaScript files ([app.js](file:///d:/Tushar/BITS/4th_SEM/My_Project/Project_work/static/app.js)).
+
+> [!TIP]
+> **Debugging JavaScript in Browser DevTools**:
+> If you prefer not to use VS Code configurations, you can debug [app.js](file:///d:/Tushar/BITS/4th_SEM/My_Project/Project_work/static/app.js) by opening the browser, pressing `F12` to open Developer Tools, navigating to the **Sources** tab, opening `app.js` (press `Ctrl+P` and search `app.js`), and placing breakpoints directly on the line numbers.
+
+> [!NOTE]
+> **Timeout & Startup Polling Behavior**:
+> - **Ollama / ChatOllama Client**: We dynamically set a 1-hour timeout (`timeout=3600`) when a debugger is active or `DEBUG_MODE=true` is set. In normal run modes, it defaults to a standard 2-minute timeout (`timeout=120`) to catch hangs quickly.
+> - **Uvicorn / FastAPI**: There is no backend request timeout limit.
+> - **Browser / Frontend**: Browsers have a hardcoded 2-minute timeout for pending HTTP requests. If you pause on a breakpoint for more than 2 minutes, the browser might show a network error. Since state is saved persistently, simply **refresh the browser** and select your active session from the sidebar history to continue exactly where you left off.
+> - **Concurrrent Polling Safe**: We pre-save the initial session to SQLite in [main.py](file:///d:/Tushar/BITS/4th_SEM/My_Project/Project_work/main.py) before starting execution, preventing parallel client polls from throwing a 404 "Session not found" error when paused in the debugger during startup. We also isolate new sessions from the rehydration logic during initialization to prevent memory overwrites in the LangGraph checkpointer.
 
 ---
 

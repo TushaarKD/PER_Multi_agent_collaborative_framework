@@ -39,7 +39,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 # Import LangGraph and PDF Compiler components
 from graph import compiled_graph
 from report_builder import ProjectReportPDF
-from db_manager import save_session, get_session, list_sessions, delete_session
+from db_manager import save_session, get_session, list_sessions, delete_session, cleanup_stale_sessions
 from agents import chat_agent_query, LAST_QUERY_LATENCY
 
 app = FastAPI(
@@ -47,6 +47,9 @@ app = FastAPI(
     description="Backend API powered by LangGraph to automate software pre-development analysis with Human-in-the-loop validation.",
     version="1.0.0"
 )
+
+# Run cleanup to release any stale sessions stuck in PROCESSING state from a previous server restart/crash
+cleanup_stale_sessions()
 
 # Path to store compiled PDF reports
 REPORTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reports")
@@ -82,6 +85,9 @@ class ChatRequest(BaseModel):
 # 2. REST Endpoint Mappings
 # ----------------------------------------------------
 
+# In-memory set to track brand new task IDs during their first execution
+active_new_sessions = set()
+
 def get_or_hydrate_state(task_id: str) -> Optional[dict]:
     """Helper to get current graph state, rehydrating it from SQLite if checkpointer was reset."""
     config = {"configurable": {"thread_id": task_id}}
@@ -92,9 +98,13 @@ def get_or_hydrate_state(task_id: str) -> Optional[dict]:
         db_state = get_session(task_id)
         if not db_state:
             return None
-        # Rehydrate LangGraph's checkpointer cache
-        compiled_graph.update_state(config, db_state["state_data"])
-        state_wrapper = compiled_graph.get_state(config)
+        # Only rehydrate the checkpointer if it is NOT a brand new active session currently initializing
+        if task_id not in active_new_sessions:
+            compiled_graph.update_state(config, db_state["state_data"])
+            state_wrapper = compiled_graph.get_state(config)
+            return state_wrapper.values
+        else:
+            return db_state["state_data"]
         
     return state_wrapper.values
 
@@ -139,6 +149,10 @@ def start_analysis(payload: AnalyzeRequest):
     }
     
     try:
+        active_new_sessions.add(task_id)
+        # Pre-save session to SQLite so parallel polling requests don't hit 404 while graph is invoking/paused in debugger
+        save_session(task_id, payload.client_request, "PROCESSING", initial_state)
+        
         # Run graph until the first breakpoint (or END if vague)
         app_logger.info(f"Starting execution for Thread {task_id}")
         compiled_graph.invoke(initial_state, config)
@@ -155,6 +169,8 @@ def start_analysis(payload: AnalyzeRequest):
     except Exception as e:
         app_logger.exception(f"Graph execution failed for task {task_id}")
         raise HTTPException(status_code=500, detail=f"Graph execution failed: {str(e)}")
+    finally:
+        active_new_sessions.discard(task_id)
 
 
 @app.post("/analyze/{task_id}/clarify", summary="Submits client clarification answers and resumes.")
@@ -344,11 +360,20 @@ def approve_backlog(task_id: str, payload: ApproveBacklogRequest):
 
 @app.get("/analyze/{task_id}/status", summary="Gets the current execution status and values of a thread.")
 def get_task_status(task_id: str):
+    db_state = get_session(task_id)
+    if not db_state:
+        raise HTTPException(status_code=404, detail="Task thread not found")
+        
     state = get_or_hydrate_state(task_id)
     if not state:
         raise HTTPException(status_code=404, detail="Task thread not found")
         
-    return format_api_response(task_id, state)
+    response = format_api_response(task_id, state)
+    if db_state.get("status") == "FAILED":
+        response["status"] = "FAILED"
+        response["next_step"] = "Execution failed or was aborted."
+        
+    return response
 
 
 @app.get("/analyze/{task_id}/download", summary="Downloads the generated PDF report.")
@@ -467,6 +492,9 @@ def format_api_response(task_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
     elif next_action == "re-route":
         status = "CORRECTION_LOOP"
         next_step = f"Quality Critic rejected: {state.get('critic_feedback')}. Auto-refining requirements."
+    elif next_action in ("failed", "error"):
+        status = "FAILED"
+        next_step = "Execution failed or was aborted."
     else:
         status = "PROCESSING"
         next_step = "System is processing requirements extraction and analysis."

@@ -248,6 +248,32 @@ def delete_session(task_id: str):
     conn.commit()
     conn.close()
 
+def cleanup_stale_sessions():
+    """Finds any sessions in SQLite with status 'PROCESSING' on server startup and marks them as 'FAILED' to prevent UI lockup."""
+    try:
+        init_history_db()
+        conn = sqlite3.connect(HISTORY_DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute("SELECT task_id, state_data FROM sessions WHERE status = 'PROCESSING'")
+        rows = cursor.fetchall()
+        for task_id, state_data_str in rows:
+            try:
+                state_data = json.loads(state_data_str)
+                if "agent_logs" in state_data:
+                    state_data["agent_logs"].append("System Error: Server restarted or connection lost while executing this node. Execution aborted.")
+                state_data["next_action"] = "failed"
+                cursor.execute(
+                    "UPDATE sessions SET status = 'FAILED', state_data = ? WHERE task_id = ?",
+                    (json.dumps(state_data), task_id)
+                )
+            except Exception:
+                cursor.execute("UPDATE sessions SET status = 'FAILED' WHERE task_id = ?", (task_id,))
+        conn.commit()
+        conn.close()
+        logger.info("Cleaned up stale processing sessions from SQLite.")
+    except Exception as e:
+        logger.error(f"Failed to cleanup stale sessions: {e}")
+
 if __name__ == "__main__":
     # Seed the database and initialize the history schema when run directly
     seed_database()

@@ -70,7 +70,7 @@ async function initApp() {
     showLoader("Loading MCF workspace...");
     setupEventListeners();
     initConsoleResizer();
-    
+
     const sessions = await loadSessionHistory();
     await restoreSessionOnLoad(sessions);
 }
@@ -80,14 +80,14 @@ async function restoreSessionOnLoad(sessions) {
         hideLoader();
         return;
     }
-    
+
     // 1. Check if any session is currently PROCESSING
     const processingSession = sessions.find(s => s.status === "PROCESSING");
     if (processingSession) {
         await selectSession(processingSession.task_id);
         return;
     }
-    
+
     // 2. Otherwise check localStorage for saved active task ID
     const savedTaskId = localStorage.getItem("mcf_active_task_id");
     if (savedTaskId) {
@@ -99,7 +99,7 @@ async function restoreSessionOnLoad(sessions) {
             localStorage.removeItem("mcf_active_task_id");
         }
     }
-    
+
     // 3. If nothing to restore, hide the startup loader
     hideLoader();
 }
@@ -179,7 +179,7 @@ function setupEventListeners() {
 
     // Backlog approval
     document.getElementById("btn-approve-backlog").addEventListener("click", approveBacklog);
-    
+
     // PDF download action
     document.getElementById("btn-download-pdf").addEventListener("click", () => {
         if (activeTaskId) {
@@ -199,13 +199,13 @@ Stacktrace:
     self.handle_order_placement(...)
   File "src/oscar/apps/checkout/mixins.py", line 87, in place_order
     order.save()`,
-        
+
         "INCIDENT-002": `[ERROR] django.request - Internal Server Error: /catalogue/book-python-coding_12/
 Traceback:
   File "src/oscar/apps/catalogue/views.py", line 42, in get_context_data
     context['upsell_products'] = self.get_upsell_products(product)
 AttributeError: 'NoneType' object has no attribute 'upsell_products'`,
-        
+
         "INCIDENT-003": `[WARNING] Stripe API connection latency high (timeout elapsed)
 Traceback:
   File "src/oscar/apps/checkout/mixins.py", line 204, in handle_payment
@@ -362,7 +362,7 @@ ReadTimeoutError: HTTPSConnectionPool(host='api.stripe.com', port=443): Read tim
 
     if (btnHelpClose) btnHelpClose.addEventListener("click", closeHelp);
     if (btnHelpCloseFooter) btnHelpCloseFooter.addEventListener("click", closeHelp);
-    
+
     // Close help modal on overlay background click
     if (helpModalOverlay) {
         helpModalOverlay.addEventListener("click", (e) => {
@@ -383,7 +383,7 @@ async function loadSessionHistory() {
         const res = await fetch("/analyze/sessions");
         const sessions = await res.json();
         sidebarHistoryList.innerHTML = "";
-        
+
         if (sessions.length === 0) {
             sidebarHistoryList.innerHTML = `<li class="loading-placeholder">No history sessions found.</li>`;
             return [];
@@ -393,7 +393,7 @@ async function loadSessionHistory() {
             const li = document.createElement("li");
             li.setAttribute("data-id", sess.task_id);
             if (activeTaskId === sess.task_id) li.classList.add("active");
-            
+
             // Format time nicely & defensively
             let dateStr = "Unknown Date";
             if (sess.timestamp) {
@@ -402,10 +402,10 @@ async function loadSessionHistory() {
                     dateStr = parsedDate.toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
                 }
             }
-            
+
             const statusClass = sess.status ? sess.status.toLowerCase() : "idle";
             const statusText = sess.status ? sess.status.replace("_", " ") : "Idle";
-            
+
             li.innerHTML = `
                 <div class="history-item-content" style="flex-grow: 1; min-width: 0; text-align: left;">
                     <div class="history-item-desc" style="font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px;">${sess.client_request}</div>
@@ -416,9 +416,9 @@ async function loadSessionHistory() {
                 </div>
                 <button class="btn-delete-session" title="Delete Session" style="flex-shrink: 0;">&times;</button>
             `;
-            
+
             li.addEventListener("click", () => selectSession(sess.task_id));
-            
+
             const delBtn = li.querySelector(".btn-delete-session");
             if (delBtn) {
                 delBtn.addEventListener("click", (e) => {
@@ -428,7 +428,7 @@ async function loadSessionHistory() {
                     }
                 });
             }
-            
+
             sidebarHistoryList.appendChild(li);
         });
         return sessions;
@@ -463,7 +463,7 @@ async function deleteSessionPermanently(taskId) {
 
 // UUID Generator for client-side task tracking
 function generateUUID() {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
         var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
         return v.toString(16);
     });
@@ -480,7 +480,7 @@ async function startAnalysis(promptText) {
         const res = await fetch("/analyze", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ 
+            body: JSON.stringify({
                 client_request: promptText,
                 task_id: activeTaskId
             })
@@ -549,7 +549,7 @@ async function approveImpact() {
 async function approveEstimations() {
     showLoader("Thinking...");
     startPolling();
-    
+
     // Aggregate sliders and risks from UI
     const updatedEstimation = {
         optimistic_hours: parseInt(slideOpt.value),
@@ -558,7 +558,7 @@ async function approveEstimations() {
         confidence_rating: stateData.estimation.confidence_rating || "Medium",
         risk_register: stateData.estimation.risk_register
     };
-    
+
     try {
         const res = await fetch(`/analyze/${activeTaskId}/approve-est`, {
             method: "POST",
@@ -596,7 +596,7 @@ async function selectSession(taskId) {
     localStorage.setItem("mcf_active_task_id", taskId); // Save to localStorage
     lastStatus = null;
     lastLogsJsonStr = "";
-    
+
     // Highlight list
     document.querySelectorAll("#history-list li").forEach(li => {
         if (li.getAttribute("data-id") === taskId) {
@@ -605,7 +605,7 @@ async function selectSession(taskId) {
             li.classList.remove("active");
         }
     });
-    
+
     stopPolling();
     showLoader("Loading session state...");
     await pollStatusOnce();
@@ -672,24 +672,24 @@ function renderState(apiResponse) {
     currentStatus = apiResponse.status;
     stateData = apiResponse.state_data;
     const logsData = stateData ? (stateData.agent_logs || []) : [];
-    
+
     // Set Badge status styling classes and clean state text
     statusBadge.textContent = getCleanStatusText(currentStatus);
     statusBadge.className = `badge ${currentStatus.toLowerCase()}`;
-    
+
     // Sync dynamic loader thinking state
     updateLoaderTimeline(currentStatus, logsData);
-    
+
     // Render correction loop Bezier line dynamically
     drawCorrectionLoopLine();
-    
+
     // Toggle Cancel Analysis button visibility
     if (activeTaskId) {
         btnCancelAnalysis.style.display = "inline-flex";
     } else {
         btnCancelAnalysis.style.display = "none";
     }
-    
+
     // Determine the workflow step index
     let stepIndex = sessionActiveStep;
     if (currentStatus === "AWAITING_CLARIFICATION") stepIndex = 2;
@@ -738,17 +738,17 @@ function renderState(apiResponse) {
     }
 
     sessionActiveStep = stepIndex;
-    
+
     if (statusChanged) {
         loadSessionHistory(); // Refresh history list badge states
     }
-    
+
     // Navigate to the current active stage view
     if (currentStatus !== "PROCESSING") {
         currentlyViewingStep = stepIndex;
         navigateToStage(currentlyViewingStep);
     }
-    
+
     // Render console logs & chat messages only if log data has changed
     const logsJsonStr = JSON.stringify(logsData);
     if (logsJsonStr !== lastLogsJsonStr) {
@@ -761,7 +761,7 @@ function renderState(apiResponse) {
     const complianceCard = document.getElementById("compliance-card");
     const complianceContainer = document.getElementById("compliance-results-container");
     const criticBadge = document.getElementById("critic-role-badge");
-    
+
     if (complianceCard && complianceContainer && stateData) {
         if (stateData.critic_passed || stateData.critic_feedback) {
             complianceCard.style.display = "block";
@@ -771,12 +771,12 @@ function renderState(apiResponse) {
                 .replace(/- \*\*\[PASS\] (.*?)\*\*: (.*)/g, '<li><span style="color:#10b981;font-weight:bold;margin-right:6px;">✓</span> <strong>$1</strong>: $2</li>')
                 .replace(/- \*\*\[FAIL\] (.*?)\*\*: (.*)/g, '<li><span style="color:#ef4444;font-weight:bold;margin-right:6px;">✗</span> <strong>$1</strong>: $2</li>')
                 .replace(/\n/g, '<br>');
-                
+
             if (formattedHtml.includes("<li>")) {
                 formattedHtml = `<ul>${formattedHtml}</ul>`;
             }
             complianceContainer.innerHTML = formattedHtml || "No audit feedback provided.";
-            
+
             if (criticBadge) {
                 if (stateData.critic_passed) {
                     criticBadge.className = "agent-role-badge critic-badge passed";
@@ -803,7 +803,7 @@ function renderState(apiResponse) {
                 .replace(/- \*\*\[PASS\] (.*?)\*\*: (.*)/g, '<li><span style="color:#16a34a;font-weight:bold;margin-right:6px;">✓</span> <strong>$1</strong>: $2</li>')
                 .replace(/- \*\*\[FAIL\] (.*?)\*\*: (.*)/g, '<li><span style="color:#dc2626;font-weight:bold;margin-right:6px;">✗</span> <strong>$1</strong>: $2</li>')
                 .replace(/\n/g, '<br>');
-                
+
             if (formattedHtml.includes("<li>")) {
                 formattedHtml = `<ul>${formattedHtml}</ul>`;
             }
@@ -832,7 +832,7 @@ function setScreenReadOnly(screenEl, isReadOnly) {
     } else {
         screenEl.classList.remove("readonly-mode");
     }
-    
+
     // Toggle disabled status for inputs, textareas, selects
     const inputs = screenEl.querySelectorAll("input, textarea, select");
     inputs.forEach(el => {
@@ -848,16 +848,16 @@ function setScreenReadOnly(screenEl, isReadOnly) {
 
 function navigateToStage(stepNum) {
     currentlyViewingStep = stepNum;
-    
+
     // Reset and switch screens
     document.querySelectorAll(".screen-view").forEach(s => {
         s.classList.remove("active");
         setScreenReadOnly(s, false);
     });
-    
+
     const banner = document.getElementById("readonly-banner");
     const bannerText = banner ? banner.querySelector("span:not([style*='font-size'])") : null;
-    
+
     const screenNames = {
         1: "Prompt Box",
         2: "Clarification Board",
@@ -876,7 +876,7 @@ function navigateToStage(stepNum) {
                 bannerText.textContent = `Viewing ${screenNames[stepNum] || 'Stage'} (Read-Only Mode). No changes can be saved.`;
             }
         }
-        
+
         const screenEl = getScreenElForStep(stepNum);
         if (screenEl) {
             screenEl.classList.add("active");
@@ -885,14 +885,14 @@ function navigateToStage(stepNum) {
     } else {
         // Viewing current active step -> Edit Mode
         if (banner) banner.style.display = "none";
-        
+
         const screenEl = getScreenElForStep(stepNum);
         if (screenEl) {
             screenEl.classList.add("active");
             setScreenReadOnly(screenEl, false);
         }
     }
-    
+
     // Render specific data
     if (stepNum === 1) {
         inputPrompt.value = (stateData && stateData.client_request) ? stateData.client_request : "";
@@ -909,7 +909,7 @@ function navigateToStage(stepNum) {
     } else if (stepNum === 7) {
         renderComplianceScreen();
     }
-    
+
     updateWizardProgressBarHighlight(stepNum);
 }
 
@@ -921,7 +921,7 @@ function updateWizardProgressBarHighlight(viewingStep) {
     document.querySelectorAll(".wizard-step").forEach(step => {
         const stepNum = parseInt(step.getAttribute("data-step"));
         step.className = "wizard-step";
-        
+
         if (stepNum === viewingStep) {
             step.classList.add("active");
         } else if (stepNum < sessionActiveStep) {
@@ -932,7 +932,7 @@ function updateWizardProgressBarHighlight(viewingStep) {
     document.querySelectorAll(".wizard-connector").forEach(conn => {
         const connNum = parseInt(conn.getAttribute("data-connector"));
         conn.className = "wizard-connector";
-        
+
         if (connNum < sessionActiveStep - 1) {
             conn.classList.add("completed");
         } else if (connNum === sessionActiveStep - 1) {
@@ -945,7 +945,7 @@ function updateWizardProgressBarHighlight(viewingStep) {
 function renderClarifyQuestions() {
     clarifyQuestionsContainer.innerHTML = "";
     const questions = stateData.clarification_questions || [];
-    
+
     const reasonCard = document.getElementById("clarify-reason-card");
     const reasonText = document.getElementById("clarify-reason-text");
     if (reasonCard && reasonText) {
@@ -956,12 +956,12 @@ function renderClarifyQuestions() {
             reasonCard.style.display = "none";
         }
     }
-    
+
     // Retrieve previous answers if they exist to prevent user from having to re-type
     const logs = stateData.clarification_logs || [];
     const lastLog = logs[logs.length - 1] || null;
     const lastResponses = lastLog ? (lastLog.user_responses || []) : [];
-    
+
     questions.forEach((q, index) => {
         const field = document.createElement("div");
         field.className = "clarify-field";
@@ -978,10 +978,10 @@ function renderClarifyQuestions() {
 function renderRequirementsTables() {
     tableFuncBody.innerHTML = "";
     tableNonFuncBody.innerHTML = "";
-    
+
     const funcReqs = stateData.requirements.functional || [];
     const nonFuncReqs = stateData.requirements.non_functional || [];
-    
+
     if (funcReqs.length === 0) {
         tableFuncBody.innerHTML = `<tr><td colspan="4" align="center">No functional requirements extracted.</td></tr>`;
     } else {
@@ -1024,16 +1024,16 @@ function renderImpactScreen() {
     const impact = stateData.impact_analysis || {};
     const impactFiles = document.getElementById("impact-files-container");
     const impactTables = document.getElementById("impact-tables-container");
-    
+
     if (!impactFiles || !impactTables) return;
-    
+
     impactFiles.innerHTML = "";
     impactTables.innerHTML = "";
-    
+
     const modified = impact.modified_files || [];
     const created = impact.new_files || [];
     const tables = impact.database_tables || [];
-    
+
     if (modified.length === 0 && created.length === 0) {
         impactFiles.innerHTML = `<div class="loading-placeholder">No impacted codebase files found.</div>`;
     } else {
@@ -1065,21 +1065,21 @@ function renderImpactScreen() {
 // Render Step 5: Slider control hours & Risks
 function renderEstimationControls() {
     const est = stateData.estimation || {};
-    
+
     // Update sliders and limits
     slideOpt.value = est.optimistic_hours || 0;
     slideExp.value = est.expected_hours || 0;
     slidePess.value = est.pessimistic_hours || 0;
-    
+
     valOpt.textContent = `${slideOpt.value} hrs`;
     valExp.textContent = `${slideExp.value} hrs`;
     valPess.textContent = `${slidePess.value} hrs`;
-    
+
     // Render risk register cards
     const risksContainer = document.getElementById("risks-container");
     if (!risksContainer) return;
     risksContainer.innerHTML = "";
-    
+
     const risks = est.risk_register || [];
     if (risks.length === 0) {
         risksContainer.innerHTML = `<div class="loading-placeholder">No risks identified for this plan.</div>`;
@@ -1087,10 +1087,10 @@ function renderEstimationControls() {
         risks.forEach((r, idx) => {
             const card = document.createElement("div");
             card.className = "risk-card";
-            
+
             const riskName = r.risk || r;
             const mitigation = r.mitigation || "N/A";
-            
+
             card.innerHTML = `
                 <div class="risk-card-header">
                     <span class="risk-card-title">${riskName}</span>
@@ -1110,7 +1110,7 @@ function renderSprintBacklog() {
     const sprintContainer = document.getElementById("sprint-backlog-container");
     if (!sprintContainer) return;
     sprintContainer.innerHTML = "";
-    
+
     const backlog = stateData.sprint_backlog || [];
     if (backlog.length === 0) {
         sprintContainer.innerHTML = `<div class="loading-placeholder">No tasks allocated in backlog.</div>`;
@@ -1138,7 +1138,7 @@ function renderComplianceScreen() {
     const complianceCard = document.getElementById("compliance-card");
     const complianceContainer = document.getElementById("compliance-results-container");
     const criticBadge = document.getElementById("critic-role-badge");
-    
+
     if (complianceCard && complianceContainer && stateData) {
         if (stateData.critic_passed || stateData.critic_feedback) {
             complianceCard.style.display = "block";
@@ -1148,12 +1148,12 @@ function renderComplianceScreen() {
                 .replace(/- \*\*\[PASS\] (.*?)\*\*: (.*)/g, '<li><span style="color:#10b981;font-weight:bold;margin-right:6px;">✓</span> <strong>$1</strong>: $2</li>')
                 .replace(/- \*\*\[FAIL\] (.*?)\*\*: (.*)/g, '<li><span style="color:#ef4444;font-weight:bold;margin-right:6px;">✗</span> <strong>$1</strong>: $2</li>')
                 .replace(/\n/g, '<br>');
-                
+
             if (formattedHtml.includes("<li>")) {
                 formattedHtml = `<ul>${formattedHtml}</ul>`;
             }
             complianceContainer.innerHTML = formattedHtml || "No audit feedback provided.";
-            
+
             if (criticBadge) {
                 if (stateData.critic_passed) {
                     criticBadge.className = "agent-role-badge critic-badge passed";
@@ -1177,25 +1177,25 @@ function openEditModal(type, id) {
     modalTarget = { type, id };
     modalAction = 'edit';
     modalOverlay.classList.add("active");
-    
+
     if (type === 'func') {
         modalTitle.textContent = "Edit Functional Requirement";
         modalPriorityContainer.style.display = "flex";
-        
+
         const req = stateData.requirements.functional.find(r => r.id === id);
         modalTextarea.value = req.desc || req.requirement;
         modalPrioritySelect.value = req.priority || "High";
     } else if (type === 'non-func') {
         modalTitle.textContent = "Edit Non-Functional Requirement";
         modalPriorityContainer.style.display = "flex";
-        
+
         const req = stateData.requirements.non_functional.find(r => r.id === id);
         modalTextarea.value = req.desc || req.requirement;
         modalPrioritySelect.value = req.priority || "Medium";
     } else if (type === 'risk') {
         modalTitle.textContent = "Edit Risk Mitigation Plan";
         modalPriorityContainer.style.display = "none";
-        
+
         const risk = stateData.estimation.risk_register[id];
         modalTextarea.value = risk.mitigation || "";
     }
@@ -1205,9 +1205,9 @@ function openAddModal(type) {
     modalTarget = { type, id: null };
     modalAction = 'add';
     modalOverlay.classList.add("active");
-    
+
     modalTextarea.value = "";
-    
+
     if (type === 'func') {
         modalTitle.textContent = "Add Functional Requirement";
         modalPriorityContainer.style.display = "flex";
@@ -1235,7 +1235,7 @@ function saveModalChanges() {
     }
 
     const type = modalTarget.type;
-    
+
     if (modalAction === 'edit') {
         const id = modalTarget.id;
         if (type === 'func') {
@@ -1288,12 +1288,12 @@ function saveModalChanges() {
             renderEstimationControls();
         }
     }
-    
+
     closeModal();
 }
 
 // Delete CRUD logic
-window.deleteRequirement = function(type, id) {
+window.deleteRequirement = function (type, id) {
     if (type === 'func') {
         stateData.requirements.functional = stateData.requirements.functional.filter(r => r.id !== id);
     } else {
@@ -1302,7 +1302,7 @@ window.deleteRequirement = function(type, id) {
     renderRequirementsTables();
 };
 
-window.deleteRisk = function(index) {
+window.deleteRisk = function (index) {
     stateData.estimation.risk_register.splice(index, 1);
     renderEstimationControls();
 };
@@ -1329,19 +1329,19 @@ function resetWorkspace() {
     stateData = null;
     stopPolling();
     localStorage.removeItem("mcf_active_task_id"); // Clear localStorage
-    
+
     activeTaskIdDisplay.textContent = "None";
     statusBadge.textContent = "Idle";
     statusBadge.className = "badge idle";
-    
+
     btnCancelAnalysis.style.display = "none";
-    
+
     sessionActiveStep = 1;
     currentlyViewingStep = 1;
     navigateToStage(1);
-    
+
     loadSessionHistory();
-    
+
     const consoleLogsContainer = document.getElementById("console-logs");
     if (consoleLogsContainer) {
         consoleLogsContainer.innerHTML = `<div class="console-log-line system">Console initialized. Awaiting workflow launch...</div>`;
@@ -1360,12 +1360,12 @@ function resetWorkspace() {
 function renderConsoleLogs(logs) {
     const consoleLogsContainer = document.getElementById("console-logs");
     if (!consoleLogsContainer) return;
-    
+
     if (logs.length === 0) {
         consoleLogsContainer.innerHTML = `<div class="console-log-line system">Console initialized. Awaiting workflow launch...</div>`;
         return;
     }
-    
+
     consoleLogsContainer.innerHTML = "";
     logs.forEach(log => {
         // Skip formatting raw chat logs in the system logs pane to keep them clean
@@ -1377,7 +1377,7 @@ function renderConsoleLogs(logs) {
         line.textContent = log;
         consoleLogsContainer.appendChild(line);
     });
-    
+
     // Auto scroll to bottom
     consoleLogsContainer.scrollTop = consoleLogsContainer.scrollHeight;
 }
@@ -1404,7 +1404,7 @@ function renderChatMessages(logs) {
             const text = log.substring("Agent Consultant: ".length);
             const agentDiv = document.createElement("div");
             agentDiv.className = "chat-message agent";
-            
+
             // Format markdown text to simple HTML bold/italics/newlines
             let formatted = text
                 .replace(/\n/g, '<br>')
@@ -1457,45 +1457,45 @@ async function sendChatMessage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ message: messageText })
         });
-        
+
         if (!res.ok) {
             throw new Error(`Server returned status ${res.status}`);
         }
-        
+
         const data = await res.json();
-        
+
         // Remove loading state
         loadingDiv.remove();
 
         const agentDiv = document.createElement("div");
         agentDiv.className = "chat-message agent";
-        
+
         let formatted = data.reply
             .replace(/\n/g, '<br>')
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\*(.*?)\*/g, '<em>$1</em>');
-            
+
         agentDiv.innerHTML = `<strong>Agent Consultant:</strong> ${formatted}`;
         chatMessages.appendChild(agentDiv);
         chatMessages.scrollTop = chatMessages.scrollHeight;
-        
+
         // Re-enable controls
         chatInput.disabled = false;
         btnSendChat.disabled = false;
         chatInput.focus();
-        
+
         // Sync full status logs after chat updates
         pollStatusOnce();
     } catch (e) {
         loadingDiv.remove();
-        
+
         const errorDiv = document.createElement("div");
         errorDiv.className = "chat-message agent";
         errorDiv.style.color = "var(--color-danger)";
         errorDiv.innerHTML = `<strong>Agent Consultant:</strong> Failed to fetch reply: ${e.message}`;
         chatMessages.appendChild(errorDiv);
         chatMessages.scrollTop = chatMessages.scrollHeight;
-        
+
         chatInput.disabled = false;
         btnSendChat.disabled = false;
     }
@@ -1514,9 +1514,9 @@ function initConsoleResizer() {
         e.preventDefault();
         startY = e.clientY;
         startHeight = consoleEl.offsetHeight;
-        
+
         consoleEl.classList.add("resizing");
-        
+
         document.addEventListener("mousemove", onMouseMove);
         document.addEventListener("mouseup", onMouseUp);
     }
@@ -1524,11 +1524,11 @@ function initConsoleResizer() {
     function onMouseMove(e) {
         const deltaY = startY - e.clientY;
         const newHeight = startHeight + deltaY;
-        
+
         // Safety bounds constraint checks
         if (newHeight >= 38 && newHeight <= 600) {
             consoleEl.style.height = `${newHeight}px`;
-            
+
             if (newHeight > 45) {
                 consoleEl.classList.remove("minimized");
                 const toggleBtn = document.getElementById("btn-toggle-console");
@@ -1560,27 +1560,27 @@ function drawCorrectionLoopLine() {
     const step3 = document.getElementById("wizard-step-3");
     const step7 = document.getElementById("wizard-step-7");
     const pipeline = document.querySelector(".wizard-pipeline-container");
-    
+
     if (svg && path && step3 && step7 && pipeline) {
         if (currentStatus === "CORRECTION_LOOP") {
             svg.style.display = "block";
-            
+
             // Get positions relative to pipeline container
             const pipelineRect = pipeline.getBoundingClientRect();
             const rect3 = step3.getBoundingClientRect();
             const rect7 = step7.getBoundingClientRect();
-            
+
             // Calculate coordinates relative to pipeline top-left
             const x3 = (rect3.left + rect3.right) / 2 - pipelineRect.left;
             const y3 = rect3.bottom - pipelineRect.top + 6; // adjust slight offset to curve perfectly under step nodes
-            
+
             const x7 = (rect7.left + rect7.right) / 2 - pipelineRect.left;
             const y7 = rect7.bottom - pipelineRect.top + 6;
-            
+
             // Draw a nice curved line looping below the progress bar
             const curveHeight = 35; // How deep the loop curves under
             const pathData = `M ${x7},${y7} C ${x7},${y7 + curveHeight} ${x3},${y3 + curveHeight} ${x3},${y3}`;
-            
+
             path.setAttribute("d", pathData);
         } else {
             svg.style.display = "none";

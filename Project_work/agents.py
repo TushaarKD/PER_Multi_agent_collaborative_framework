@@ -29,12 +29,20 @@ MODEL_NAME = os.getenv("LLM_MODEL", "hf.co/unsloth/Qwen2.5-Coder-7B-Instruct-GGU
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 
 
-print(f"Connecting agents to local Ollama LLM: {MODEL_NAME} at {OLLAMA_HOST}")
+import sys
+
+# Detect if a debugger is active or if a debug environment variable is set
+is_debugging = (sys.gettrace() is not None) or (os.getenv("DEBUG_MODE", "false").lower() == "true")
+llm_timeout = 3600 if is_debugging else 120
+
+print(f"Connecting agents to local Ollama LLM: {MODEL_NAME} at {OLLAMA_HOST} (Timeout: {llm_timeout}s)")
 llm = ChatOllama(
     model=MODEL_NAME,
     base_url=OLLAMA_HOST,
     temperature=0.1,
-    format="json"  # Instruct Ollama to force JSON mode
+    format="json",  # Instruct Ollama to force JSON mode
+    timeout=llm_timeout,
+    num_ctx=16384  # Set context window size to 16K to support large codebase AST scans
 )
 
 def load_dependency_graph() -> dict:
